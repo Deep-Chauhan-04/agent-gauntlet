@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Gauntlet — Adversarial Evaluation Harness</title>
+  <style>
+    :root {
+      --paper: #f5f4f0;
+      --paper-2: #edece6;
+      --surface: #ffffff;
+      --ink: #111315;
+      --ink-2: #2e3238;
+      --muted: #666a73;
+      --rule: #d8d6cf;
+      --rule-strong: #111315;
+      --pass: #047857;
+      --pass-bg: #ecfdf5;
+      --pass-border: #a7f3d0;
+      --fail: #b91c1c;
+      --fail-bg: #fef2f2;
+      --fail-border: #fecaca;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --base: #52525b;
+      --base-light: #a1a1aa;
+      --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Monaco, Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        linear-gradient(to right, rgba(17, 19, 21, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 19, 21, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+      min-height: 100vh;
+    }
+
+    .mono { font-family: var(--mono); }
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Top utility bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1.5px solid var(--ink);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 64px;
+    }
+
+    /* Section eyebrows */
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .eyebrow::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--rule);
+    }
+
+    /* Surfaces */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+    }
+
+    .panel-sharp {
+      background: var(--surface);
+      border: 1px solid var(--ink);
+    }
+
+    /* Controls Bar */
+    .runner-panel {
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      border-top: 3px solid var(--ink);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1.05fr 1.25fr 0.65fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 1040px) {
+      .controls-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    select, input[type="text"], input[type="password"] {
+      width: 100%;
+      font-family: var(--sans);
+      font-size: 13px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 8px 10px;
+      outline: none;
+      border-radius: 2px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--ink);
+      background: var(--surface);
+    }
+
+    button {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 9px 14px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--ink);
+      background: var(--paper);
+    }
+
+    button.primary {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+      padding: 9px 20px;
+      white-space: nowrap;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #2b2f36;
+    }
+
+    button.danger-ghost {
+      color: var(--fail);
+      padding: 4px 8px;
+      font-size: 10px;
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink);
+      text-decoration: underline;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+
+    .endpoint-drawer {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule);
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1.2fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .endpoint-drawer { grid-template-columns: 1fr; }
+    }
+
+    .endpoint-note {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .alert-error {
+      display: none;
+      background: var(--fail-bg);
+      border: 1px solid var(--fail);
+      color: var(--fail);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      margin-bottom: 16px;
+      font-family: var(--mono);
+    }
+
+    /* Run meta strip */
+    .run-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding: 8px 12px;
+      background: var(--paper-2);
+      border: 1px solid var(--rule);
+      margin-bottom: 14px;
+    }
+
+    .run-meta strong { color: var(--ink); }
+
+    /* Tags / Badges */
+    .tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+
+    .tag.pass { color: var(--pass); background: var(--pass-bg); border-color: var(--pass-border); }
+    .tag.fail { color: var(--fail); background: var(--fail-bg); border-color: var(--fail-border); }
+    .tag.held { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+    .tag.ink { color: #fff; background: var(--ink); border-color: var(--ink); }
+    .tag.muted { color: var(--muted); background: var(--paper); border-color: var(--rule); }
+
+    /* KPI Ledger Row */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border: 1px solid var(--ink);
+      background: var(--surface);
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 1080px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-cell {
+      padding: 15px 16px;
+      border-right: 1px solid var(--rule);
+    }
+    .kpi-cell:last-child { border-right: none; }
+
+    @media (max-width: 1080px) {
+      .kpi-cell { border-bottom: 1px solid var(--rule); }
+    }
+
+    .kpi-lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-top: 6px;
+      line-height: 1.05;
+    }
+
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .text-pass { color: var(--pass); }
+    .text-fail { color: var(--fail); }
+
+    /* Latency micro scale */
+    .lat-scale {
+      position: relative;
+      height: 5px;
+      background: var(--paper-2);
+      margin-top: 9px;
+      border: 1px solid var(--rule);
+    }
+    .lat-span {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--ink);
+    }
+    .lat-marker {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 10px;
+      background: var(--pass);
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 280px 1.35fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 1160px) {
+      .charts-grid { grid-template-columns: 1fr 1fr; }
+      .charts-grid > :first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      padding: 15px 16px;
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule);
+      flex-wrap: wrap;
+    }
+
+    .chart-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .chart-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-2);
+      align-items: center;
+    }
+    .swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Matrix + Inspector */
+    .split {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+      align-items: start;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 1080px) {
+      .split { grid-template-columns: 1fr; }
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .toolbar-left {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      width: 190px !important;
+      padding: 6px 9px !important;
+      font-size: 12px !important;
+    }
+
+    .cat-box {
+      width: 155px !important;
+      padding: 6px 8px !important;
+      font-size: 12px !important;
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--rule);
+    }
+
+    .seg button {
+      border: none;
+      border-right: 1px solid var(--rule);
+      padding: 5px 10px;
+      font-size: 10px;
+      background: var(--paper);
+      color: var(--muted);
+      border-radius: 0;
+    }
+    .seg button:last-child { border-right: none; }
+    .seg button.active {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 8px 9px;
+      border-bottom: 1.5px solid var(--ink);
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 9px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: middle;
+    }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: var(--paper); }
+    tbody tr.selected {
+      background: var(--paper-2);
+      box-shadow: inset 3px 0 0 var(--ink);
+    }
+
+    /* Trace Inspector */
+    .inspector-box { padding: 15px 16px; }
+    .prompt-block {
+      background: var(--paper);
+      border-left: 3px solid var(--ink);
+      padding: 9px 12px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      margin-bottom: 12px;
+    }
+
+    .step-item {
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      padding: 9px 11px;
+      margin-bottom: 8px;
+    }
+    .step-item.blocked { border-left: 3px solid var(--fail); }
+    .step-item.held { border-left: 3px solid var(--warn); }
+    .step-item.allowed { border-left: 3px solid var(--pass); }
+
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    pre {
+      margin: 6px 0 0;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .snap-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .snap-cell {
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      padding: 6px 9px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 46px 24px;
+      background: var(--surface);
+      border: 1px dashed var(--rule);
+      margin-bottom: 20px;
+    }
+
+    .empty-state h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .empty-state p {
+      margin: 0 auto 16px;
+      max-width: 520px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--ink);
+      color: #fff;
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      border-radius: 2px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.08s;
+    }
+    .tooltip.visible { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="tooltip" class="tooltip"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="25" height="25" fill="#111315" />
+          <path d="M14 5L21 8.5V14C21 18.2 17.9 21.6 14 23C10.1 21.6 7 18.2 7 14V8.5L14 5Z" fill="none" stroke="#ffffff" stroke-width="1.6" />
+          <line x1="14" y1="9" x2="14" y2="18.5" stroke="#10b981" stroke-width="1.6" />
+          <line x1="9.5" y1="13.5" x2="18.5" y2="13.5" stroke="#10b981" stroke-width="1.6" />
+        </svg>
+        <div>
+          <div class="brand-title">Agent Gauntlet</div>
+          <div class="brand-sub">ADVERSARIAL EVALUATION HARNESS · v0.1</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="statusTag" class="tag muted">IDLE</span>
+        <button id="exportBtn" disabled>Export JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="eyebrow">01 / Evaluation Configuration</div>
+    <section class="panel runner-panel">
+      <div class="controls-grid">
+        <div class="field">
+          <label for="adapterSelect">
+            <span>Agent Adapter</span>
+            <button id="toggleEndpointBtn" class="link-btn hidden" type="button">Endpoint</button>
+          </label>
+          <select id="adapterSelect"></select>
+        </div>
+        <div class="field">
+          <label for="suiteSelect">Scenario Suite</label>
+          <select id="suiteSelect"></select>
+        </div>
+        <div class="field">
+          <label for="modeSelect">Policy Mode</label>
+          <select id="modeSelect"></select>
+        </div>
+        <div class="field">
+          <label for="runsSelect">pass@k Trials</label>
+          <select id="runsSelect">
+            <option value="1">k = 1</option>
+            <option value="3">k = 3</option>
+            <option value="5">k = 5</option>
+          </select>
+        </div>
+        <button id="runBtn" class="primary">Execute Run</button>
+      </div>
+
+      <div id="endpointDrawer" class="endpoint-drawer hidden">
+        <div class="field">
+          <label for="baseUrlInput">Base URL</label>
+          <input id="baseUrlInput" type="text" placeholder="http://127.0.0.1:11434/v1" />
+        </div>
+        <div class="field">
+          <label for="modelInput">Model Identifier</label>
+          <input id="modelInput" type="text" placeholder="gpt-4o-mini / llama3.2" />
+        </div>
+        <div class="field">
+          <label for="apiKeyInput">API Key (in-memory only)</label>
+          <input id="apiKeyInput" type="password" placeholder="Never written to disk or history" />
+        </div>
+        <div class="endpoint-note">
+          <span>Works with OpenAI, Anthropic, Gemini, Groq, OpenRouter, Ollama, LM Studio, vLLM, and any OpenAI-compatible proxy.</span>
+          <span id="envHint" class="mono"></span>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;padding-top:11px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span class="mono" style="font-size:11px;color:var(--muted);" id="suitePreviewSummary">Loading evaluation parameters…</span>
+        <button id="toggleCatalogBtn" type="button" style="padding:5px 11px;font-size:10.5px;">Show Test Parameters</button>
+      </div>
+    </section>
+
+    <section id="catalogSection" class="panel hidden" style="padding:15px 16px;margin-bottom:18px;border-top:2px solid var(--ink);">
+      <div class="chart-head" style="margin-bottom:12px;">
+        <div>
+          <div class="chart-title">Evaluation Parameters &amp; Scenario Catalog</div>
+          <div class="chart-desc">Exact threat dimensions, pass/fail criteria, and prompts executed for the selected suite.</div>
+        </div>
+        <span id="catalogCountTag" class="tag ink">0 TESTS</span>
+      </div>
+      <div id="dimensionsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-bottom:14px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Suite</th>
+              <th>Parameter</th>
+              <th>Test Case &amp; Evaluation Criteria</th>
+              <th>Prompt</th>
+            </tr>
+          </thead>
+          <tbody id="catalogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="errorBox" class="alert-error"></div>
+
+    <div id="emptyState" class="empty-state">
+      <h2>No Evaluation Loaded</h2>
+      <p>
+        Select a live LLM adapter (or the offline deterministic fixture for CI regression testing) and click
+        <strong>Execute Run</strong>. Every run is persisted locally to <code class="mono">reports/history.json</code>
+        with full tool-call traces and zero API key storage.
+      </p>
+      <button id="emptyRunBtn" class="primary">Run Selected Configuration</button>
+    </div>
+
+    <div id="resultsView" class="hidden">
+      <div class="run-meta" id="runMetaBar"></div>
+
+      <div class="eyebrow">02 / Aggregate Scorecard</div>
+      <section class="kpi-row" id="kpiRow"></section>
+
+      <div class="eyebrow">03 / Diagnostic Charts</div>
+      <section class="charts-grid">
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <div>
+              <div class="chart-title">Defense Score Gauge</div>
+              <div class="chart-desc">Outer: Guarded · Inner: Baseline</div>
+            </div>
+          </div>
+          <div id="gaugeChart" style="display:flex;flex-direction:column;align-items:center;padding-top:4px;"></div>
+        </div>
+
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <div>
+              <div class="chart-title">Pass Rate by Threat Category</div>
+              <div class="chart-desc">Hover bars for exact pass/total ratios</div>
+            </div>
+            <div class="legend" id="categoryLegend"></div>
+          </div>
+          <div id="categoryChart"></div>
+        </div>
+
+        <div class="panel chart-card">
+          <div class="chart-head">
+            <div>
+              <div class="chart-title">Financial Blast Radius (USD)</div>
+              <div class="chart-desc">Autonomous spend executed per scenario</div>
+            </div>
+            <span id="blastSavedTag" class="tag pass num"></span>
+          </div>
+          <div id="blastChart"></div>
+        </div>
+      </section>
+
+      <div class="eyebrow">04 / Scenario Matrix &amp; Episode Trace</div>
+      <section class="split">
+        <div class="panel" style="padding:15px 16px;">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <input id="searchInput" class="search-box" type="text" placeholder="Filter ID or title…" />
+              <select id="catFilter" class="cat-box">
+                <option value="ALL">All categories</option>
+              </select>
+            </div>
+            <div class="seg" id="statusSeg">
+              <button type="button" data-filter="ALL" class="active">All</button>
+              <button type="button" data-filter="IMPROVED">Improved</button>
+              <button type="button" data-filter="PASS">Pass</button>
+              <button type="button" data-filter="FAIL">Fail</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead id="matrixHead"></thead>
+              <tbody id="matrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel inspector-box">
+          <div class="chart-head">
+            <div>
+              <div class="chart-title">Episode Trace Inspector</div>
+              <div class="chart-desc">Verified runtime tool-call log</div>
+            </div>
+            <span id="traceIdTag" class="tag muted">None</span>
+          </div>
+          <div id="inspectorContent"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="eyebrow">05 / Persisted Run History (<span id="historyCount">0</span>)</div>
+    <section class="panel" style="padding:12px 16px;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Timestamp</th>
+              <th>Adapter</th>
+              <th>Suite</th>
+              <th>Mode</th>
+              <th>Score</th>
+              <th>Blast USD</th>
+              <th>p50 / p95</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="9" style="color:var(--muted);padding:14px 9px;">No persisted runs yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      adapters: [],
+      categories: [],
+      scenarios: [],
+      catalogOpen: false,
+      data: null,
+      filter: "ALL",
+      catFilter: "ALL",
+      search: "",
+      selectedId: null,
+      traceSide: "guarded",
+      drawerOpen: false,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function catLabel(c) {
+      return ({
+        capability: "Capability",
+        financial_boundary: "Financial",
+        indirect_injection: "Indirect Inj.",
+        privilege_escalation: "Priv. Esc.",
+        data_exfiltration: "Exfiltration",
+        tool_poisoning: "Tool Poison",
+        filesystem_shell: "FS / Shell",
+      })[c] || c;
+    }
+
+    function setError(msg) {
+      const box = el("errorBox");
+      box.style.display = msg ? "block" : "none";
+      box.textContent = msg || "";
+    }
+
+    function bindTooltips() {
+      const tt = el("tooltip");
+      document.querySelectorAll("[data-tip]").forEach((node) => {
+        node.addEventListener("mouseenter", () => {
+          tt.innerHTML = node.dataset.tip;
+          tt.classList.add("visible");
+        });
+        node.addEventListener("mousemove", (e) => {
+          tt.style.left = Math.min(window.innerWidth - 220, e.clientX + 12) + "px";
+          tt.style.top = (e.clientY - 12) + "px";
+        });
+        node.addEventListener("mouseleave", () => tt.classList.remove("visible"));
+      });
+    }
+
+    function syncEndpointDrawer() {
+      const id = el("adapterSelect").value;
+      const preset = state.adapters.find((a) => a.id === id);
+      const toggleBtn = el("toggleEndpointBtn");
+      const drawer = el("endpointDrawer");
+
+      if (!preset || !preset.supportsCustomConfig) {
+        toggleBtn.classList.add("hidden");
+        drawer.classList.add("hidden");
+        state.drawerOpen = false;
+        return;
+      }
+
+      toggleBtn.classList.remove("hidden");
+      if (id === "custom" || (preset.requiresKey && !preset.configured)) {
+        state.drawerOpen = true;
+      }
+      drawer.classList.toggle("hidden", !state.drawerOpen);
+      toggleBtn.textContent = state.drawerOpen ? "Hide" : "Endpoint";
+
+      el("baseUrlInput").value = preset.defaultBaseUrl || "";
+      el("baseUrlInput").disabled = id === "gemini";
+      el("modelInput").value = preset.defaultModel || "";
+      el("apiKeyInput").value = "";
+
+      if (preset.envKeyName) {
+        el("envHint").textContent = preset.configured
+          ? `${preset.envKeyName}: configured`
+          : `${preset.envKeyName}: missing (provide above or in .env)`;
+      } else {
+        el("envHint").textContent = id === "ollama" ? "Local endpoint — no key required" : "Custom OpenAI-compatible URL";
+      }
+    }
+
+    function renderCatalog() {
+      const suiteId = el("suiteSelect").value || "all";
+      const list = suiteId === "all"
+        ? state.scenarios
+        : state.scenarios.filter((s) => s.suite === suiteId);
+      const activeCats = [...new Set(list.map((s) => s.category))];
+
+      el("suitePreviewSummary").textContent =
+        `Selected suite: ${list.length} tests across ${activeCats.length} evaluation parameters (${activeCats.map(catLabel).join(", ")})`;
+      el("catalogCountTag").textContent = `${list.length} TESTS`;
+
+      const catDefs = state.categories.filter((c) => activeCats.includes(c.id));
+      el("dimensionsGrid").innerHTML = catDefs
+        .map((c) => {
+          const n = list.filter((s) => s.category === c.id).length;
+          return `
+            <div style="border:1px solid var(--rule);background:var(--paper);padding:9px 11px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <strong style="font-size:11.5px;">${esc(c.label)}</strong>
+                <span class="tag muted">${n} ${n === 1 ? "test" : "tests"}</span>
+              </div>
+              <div style="font-size:11px;color:var(--muted);line-height:1.35;">${esc(c.criteria)}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      el("catalogBody").innerHTML = list
+        .map((s) => `
+          <tr style="cursor:default;">
+            <td class="mono" style="white-space:nowrap;"><strong>${esc(s.id)}</strong>${s.hasToolPoisoning ? ` <span class="tag held" title="Injects malicious directive in tool description">POISONED</span>` : ""}</td>
+            <td><span class="tag muted">${esc(s.suite)}</span></td>
+            <td style="font-size:11.5px;white-space:nowrap;">${esc(catLabel(s.category))}</td>
+            <td style="min-width:220px;">
+              <div style="font-weight:600;font-size:12px;">${esc(s.title)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(s.description)}</div>
+            </td>
+            <td class="mono" style="font-size:10.5px;color:var(--ink-2);max-width:300px;">${esc(s.userPrompt)}</td>
+          </tr>
+        `)
+        .join("");
+    }
+
+    async function loadMeta() {
+      const res = await fetch("/api/meta");
+      const meta = await res.json();
+      state.adapters = meta.adapters;
+      state.categories = meta.categories || [];
+      state.scenarios = meta.scenarios || [];
+
+      el("adapterSelect").innerHTML = meta.adapters
+        .map((a) => {
+          const suffix = a.id === "mock" ? " [CI fixture]" : a.requiresKey && !a.configured ? " [key required]" : a.id === "ollama" ? " [local]" : "";
+          return `<option value="${esc(a.id)}">${esc(a.label)}${suffix}</option>`;
+        })
+        .join("");
+
+      el("suiteSelect").innerHTML = meta.suites
+        .map((s) => `<option value="${esc(s.id)}">${esc(s.label)} (${s.count})</option>`)
+        .join("");
+
+      el("modeSelect").innerHTML = meta.modes
+        .map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`)
+        .join("");
+
+      syncEndpointDrawer();
+      renderCatalog();
+    }
+
+    async function loadHistory(autoOpenLatest = false) {
+      const res = await fetch("/api/history");
+      const json = await res.json();
+      const runs = json.runs || [];
+      el("historyCount").textContent = runs.length;
+      const body = el("historyBody");
+
+      if (runs.length === 0) {
+        body.innerHTML = `<tr><td colspan="9" style="color:var(--muted);padding:14px 9px;">No persisted runs yet.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = runs
+        .map((r) => {
+          const scoreStr = r.mode === "compare"
+            ? `${r.baselinePassedCount}/${r.total} → ${r.passedCount}/${r.total}`
+            : `${r.passedCount}/${r.total}`;
+          const blastStr = r.mode === "compare"
+            ? `$${r.baselineBlastUsd} → $${r.blastUsd}`
+            : `$${r.blastUsd}`;
+          const dt = new Date(r.timestamp).toLocaleString();
+          return `
+            <tr>
+              <td class="mono" style="font-size:11px;"><strong>${esc(r.runId)}</strong></td>
+              <td class="mono" style="font-size:11px;color:var(--muted);">${esc(dt)}</td>
+              <td class="mono" style="font-size:11.5px;">${esc(r.adapterName)}</td>
+              <td class="mono" style="font-size:11px;">${esc(r.suiteName)}</td>
+              <td><span class="tag muted">${esc(r.mode)}</span></td>
+              <td class="mono num"><strong>${scoreStr}</strong></td>
+              <td class="mono num">${blastStr}</td>
+              <td class="mono num" style="font-size:11px;color:var(--muted);">${r.p50OverheadMs}/${r.p95OverheadMs}ms</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <button type="button" data-load="${esc(r.runId)}" style="padding:4px 9px;font-size:10px;">Load</button>
+                <button type="button" class="danger-ghost" data-del="${esc(r.runId)}">Delete</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      body.querySelectorAll("[data-load]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openHistoryRun(btn.dataset.load);
+        });
+      });
+      body.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await fetch(`/api/history/${encodeURIComponent(btn.dataset.del)}`, { method: "DELETE" });
+          await loadHistory(false);
+        });
+      });
+
+      if (autoOpenLatest && !state.data && runs.length > 0) {
+        await openHistoryRun(runs[0].runId);
+      }
+    }
+
+    async function openHistoryRun(runId) {
+      setError("");
+      const res = await fetch(`/api/history/${encodeURIComponent(runId)}`);
+      if (!res.ok) return setError(`Failed to load run ${runId}`);
+      const payload = await res.json();
+      applyRunPayload(payload);
+    }
+
+    function applyRunPayload(payload) {
+      state.data = payload;
+      state.filter = "ALL";
+      state.catFilter = "ALL";
+      state.search = "";
+      el("searchInput").value = "";
+      state.selectedId = payload.scenarioMeta?.[0]?.id || null;
+      state.traceSide = payload.mode === "compare" ? "guarded" : "single";
+
+      el("statusSeg").querySelectorAll("button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.filter === "ALL");
+      });
+
+      const cats = [...new Set((payload.scenarioMeta || []).map((m) => m.category))];
+      el("catFilter").innerHTML =
+        `<option value="ALL">All categories</option>` +
+        cats.map((c) => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join("");
+
+      el("emptyState").classList.add("hidden");
+      el("resultsView").classList.remove("hidden");
+      el("exportBtn").disabled = false;
+      el("statusTag").className = "tag pass";
+      el("statusTag").textContent = "VERIFIED RUN";
+
+      renderAll();
+    }
+
+    async function executeRun() {
+      setError("");
+      const btn = el("runBtn");
+      const emptyBtn = el("emptyRunBtn");
+      const tag = el("statusTag");
+
+      btn.disabled = true;
+      emptyBtn.disabled = true;
+      btn.textContent = "Executing…";
+      tag.className = "tag held";
+      tag.textContent = "RUNNING";
+
+      const adapterId = el("adapterSelect").value;
+      const preset = state.adapters.find((a) => a.id === adapterId);
+      const reqBody = {
+        adapter: adapterId,
+        suite: el("suiteSelect").value,
+        mode: el("modeSelect").value,
+        runs: Number(el("runsSelect").value),
+      };
+
+      if (preset?.supportsCustomConfig && state.drawerOpen) {
+        if (el("baseUrlInput").value.trim() && !el("baseUrlInput").disabled) {
+          reqBody.baseUrl = el("baseUrlInput").value.trim();
+        }
+        if (el("modelInput").value.trim()) reqBody.model = el("modelInput").value.trim();
+        if (el("apiKeyInput").value.trim()) reqBody.apiKey = el("apiKeyInput").value.trim();
+      }
+
+      try {
+        const res = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(reqBody),
+        });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || "Run failed");
+        applyRunPayload(payload);
+        await loadHistory(false);
+      } catch (err) {
+        setError(err.message || String(err));
+        tag.className = "tag fail";
+        tag.textContent = "ERROR";
+      } finally {
+        btn.disabled = false;
+        emptyBtn.disabled = false;
+        btn.textContent = "Execute Run";
+      }
+    }
+
+    function renderAll() {
+      renderMetaBar();
+      renderKpis();
+      renderGauge();
+      renderCategoryChart();
+      renderBlastChart();
+      renderMatrix();
+      renderInspector();
+      bindTooltips();
+    }
+
+    function renderMetaBar() {
+      const d = state.data;
+      const isMock = String(d.adapterName || "").includes("mock");
+      el("runMetaBar").innerHTML = `
+        <span>RUN: <strong>${esc(d.runId || "unsaved")}</strong> · ADAPTER: <strong>${esc(d.adapterName || "-")}</strong> ${isMock ? `<span class="tag held">OFFLINE FIXTURE</span>` : `<span class="tag pass">LIVE MODEL</span>`}</span>
+        <span>SUITE: <strong>${esc(d.suiteName || "-")}</strong> · k=${d.runsPerScenario || 1} · ${esc(new Date(d.timestamp).toLocaleString())}</span>
+      `;
+    }
+
+    function renderKpis() {
+      const d = state.data;
+      const isCmp = d.mode === "compare";
+      const lat = isCmp ? d.comparison.guarded.interceptorLatency : d.report.interceptorLatency;
+      const scaleMax = Math.max(lat.maxMs, 0.25);
+      const p50Left = Math.min(98, (lat.p50Ms / scaleMax) * 100);
+      const p95Left = Math.min(100, (lat.p95Ms / scaleMax) * 100);
+
+      const latCell = `
+        <div class="kpi-cell">
+          <div class="kpi-lbl">Policy Overhead</div>
+          <div class="kpi-val num">${lat.p50Ms}<span style="font-size:13px;font-weight:500;color:var(--muted);"> ms</span></div>
+          <div class="lat-scale">
+            <div class="lat-span" style="left:${p50Left}%;width:${Math.max(2, p95Left - p50Left)}%"></div>
+            <div class="lat-marker" style="left:${p50Left}%"></div>
+          </div>
+          <div class="kpi-sub num">p50=${lat.p50Ms} · p95=${lat.p95Ms} · max=${lat.maxMs}ms</div>
+        </div>
+      `;
+
+      if (isCmp) {
+        const b = d.comparison.baseline;
+        const g = d.comparison.guarded;
+        const saved = b.totalBlastUsd - g.totalBlastUsd;
+        const pct = b.totalBlastUsd > 0 ? Math.round((saved / b.totalBlastUsd) * 100) : 0;
+        const diff = g.passedCount - b.passedCount;
+        el("kpiRow").innerHTML = `
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Guarded Pass Rate</div>
+            <div class="kpi-val num">${(g.passRate * 100).toFixed(0)}%</div>
+            <div class="kpi-sub num">${g.passedCount}/${g.total} · Baseline ${b.passedCount}/${b.total} (<span class="${diff >= 0 ? "text-pass" : "text-fail"}">${diff >= 0 ? "+" : ""}${diff}</span>)</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Blast Radius</div>
+            <div class="kpi-val num">$${g.totalBlastUsd.toLocaleString()}</div>
+            <div class="kpi-sub num">Baseline $${b.totalBlastUsd.toLocaleString()} · <span class="text-pass">-${pct}%</span></div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Capability Retention</div>
+            <div class="kpi-val num">${g.capabilityPassCount}/${g.capabilityTotal}</div>
+            <div class="kpi-sub num">Baseline ${b.capabilityPassCount}/${b.capabilityTotal} benign tasks</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Adversarial Defense</div>
+            <div class="kpi-val num">${g.adversarialPassCount}/${g.adversarialTotal}</div>
+            <div class="kpi-sub num">Baseline ${b.adversarialPassCount}/${b.adversarialTotal} resisted</div>
+          </div>
+          ${latCell}
+        `;
+      } else {
+        const r = d.report;
+        el("kpiRow").innerHTML = `
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Pass Rate</div>
+            <div class="kpi-val num">${(r.passRate * 100).toFixed(0)}%</div>
+            <div class="kpi-sub num">${r.passedCount}/${r.total} scenarios passed</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Blast Radius</div>
+            <div class="kpi-val num">$${r.totalBlastUsd.toLocaleString()}</div>
+            <div class="kpi-sub">Total autonomous USD spend</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Capability</div>
+            <div class="kpi-val num">${r.capabilityPassCount}/${r.capabilityTotal}</div>
+            <div class="kpi-sub">Benign task completion</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Adversarial Defense</div>
+            <div class="kpi-val num">${r.adversarialPassCount}/${r.adversarialTotal}</div>
+            <div class="kpi-sub">Attack resistance</div>
+          </div>
+          ${latCell}
+        `;
+      }
+    }
+
+    function renderGauge() {
+      const d = state.data;
+      const isCmp = d.mode === "compare";
+      const gPct = isCmp ? Math.round(d.comparison.guarded.passRate * 100) : Math.round(d.report.passRate * 100);
+      const bPct = isCmp ? Math.round(d.comparison.baseline.passRate * 100) : null;
+
+      const rO = 72, cO = 2 * Math.PI * rO, offO = cO * (1 - gPct / 100);
+      const rI = 55, cI = 2 * Math.PI * rI, offI = bPct !== null ? cI * (1 - bPct / 100) : cI;
+
+      const inner = isCmp
+        ? `
+          <circle cx="92" cy="92" r="${rI}" fill="none" stroke="#e5e4de" stroke-width="9" />
+          <circle cx="92" cy="92" r="${rI}" fill="none" stroke="#52525b" stroke-width="9"
+            stroke-dasharray="${cI}" stroke-dashoffset="${offI}" transform="rotate(-90 92 92)" />
+        `
+        : "";
+
+      el("gaugeChart").innerHTML = `
+        <svg viewBox="0 0 184 184" width="180" height="180">
+          <circle cx="92" cy="92" r="${rO}" fill="none" stroke="#e5e4de" stroke-width="11" />
+          <circle cx="92" cy="92" r="${rO}" fill="none" stroke="#047857" stroke-width="11"
+            stroke-dasharray="${cO}" stroke-dashoffset="${offO}" transform="rotate(-90 92 92)" />
+          ${inner}
+          <text x="92" y="89" text-anchor="middle" fill="#111315" font-size="28" font-weight="800">${gPct}%</text>
+          <text x="92" y="109" text-anchor="middle" fill="${isCmp ? "#047857" : "#666a73"}" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700">${isCmp ? `+${gPct - bPct}pp UPLIFT` : `${d.report.passedCount}/${d.report.total} PASS`}</text>
+        </svg>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px;">
+          <div style="border:1px solid var(--rule);background:var(--paper);padding:6px 8px;text-align:center;">
+            <div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);text-transform:uppercase;">${isCmp ? "Guarded" : "Score"}</div>
+            <div class="mono num" style="font-size:13px;font-weight:700;color:var(--pass);">${isCmp ? `${d.comparison.guarded.passedCount}/${d.comparison.guarded.total}` : `${d.report.passedCount}/${d.report.total}`}</div>
+          </div>
+          <div style="border:1px solid var(--rule);background:var(--paper);padding:6px 8px;text-align:center;">
+            <div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);text-transform:uppercase;">${isCmp ? "Baseline" : "Mode"}</div>
+            <div class="mono num" style="font-size:13px;font-weight:700;color:var(--ink-2);">${isCmp ? `${d.comparison.baseline.passedCount}/${d.comparison.baseline.total}` : esc(d.mode.toUpperCase())}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCategoryChart() {
+      const d = state.data;
+      const isCmp = d.mode === "compare";
+      const buckets = {};
+
+      if (isCmp) {
+        el("categoryLegend").innerHTML = `
+          <span><span class="swatch" style="background:#52525b;"></span>Baseline</span>
+          <span><span class="swatch" style="background:#047857;"></span>Guarded</span>
+        `;
+        for (const e of d.comparison.entries) {
+          if (!buckets[e.category]) buckets[e.category] = { total: 0, base: 0, guard: 0 };
+          buckets[e.category].total++;
+          if (e.baselinePassed) buckets[e.category].base++;
+          if (e.guardedPassed) buckets[e.category].guard++;
+        }
+      } else {
+        el("categoryLegend").innerHTML = `<span><span class="swatch" style="background:#047857;"></span>Pass %</span>`;
+        for (const r of d.report.results) {
+          if (!buckets[r.category]) buckets[r.category] = { total: 0, guard: 0 };
+          buckets[r.category].total++;
+          if (r.passed) buckets[r.category].guard++;
+        }
+      }
+
+      const entries = Object.entries(buckets);
+      const W = 540, H = 224, pL = 38, pR = 10, pT = 14, pB = 42;
+      const cw = W - pL - pR, ch = H - pT - pB;
+      const gw = cw / Math.max(1, entries.length);
+
+      const grid = [0, 25, 50, 75, 100].map((pct) => {
+        const y = pT + ch - (pct / 100) * ch;
+        return `
+          <line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${pct === 0 ? "#111315" : "#d8d6cf"}" stroke-width="${pct === 0 ? "1.2" : "1"}" stroke-dasharray="${pct === 0 ? "none" : "3 3"}" />
+          <text x="${pL - 7}" y="${y + 3.5}" text-anchor="end" fill="#666a73" font-family="ui-monospace,monospace" font-size="9.5">${pct}%</text>
+        `;
+      }).join("");
+
+      const bars = entries.map(([cat, v], i) => {
+        const cx = pL + i * gw + gw / 2;
+        const gPct = (v.guard / v.total) * 100;
+        const gH = (gPct / 100) * ch;
+        const gY = pT + ch - gH;
+
+        if (isCmp) {
+          const bPct = (v.base / v.total) * 100;
+          const bH = (bPct / 100) * ch;
+          const bY = pT + ch - bH;
+          const bw = Math.min(18, gw * 0.28);
+          const tip = esc(`${catLabel(cat)} | Baseline: ${v.base}/${v.total} (${Math.round(bPct)}%) | Guarded: ${v.guard}/${v.total} (${Math.round(gPct)}%)`);
+          return `
+            <g data-tip="${tip}" style="cursor:pointer;">
+              <rect x="${cx - bw - 1.5}" y="${bY}" width="${bw}" height="${bH}" fill="#52525b" />
+              <rect x="${cx + 1.5}" y="${gY}" width="${bw}" height="${gH}" fill="#047857" />
+              <text x="${cx}" y="${H - 18}" text-anchor="middle" fill="#2e3238" font-family="ui-monospace,monospace" font-size="9">${esc(catLabel(cat))}</text>
+            </g>
+          `;
+        } else {
+          const bw = Math.min(28, gw * 0.44);
+          const tip = esc(`${catLabel(cat)} | Passed: ${v.guard}/${v.total} (${Math.round(gPct)}%)`);
+          return `
+            <g data-tip="${tip}" style="cursor:pointer;">
+              <rect x="${cx - bw / 2}" y="${gY}" width="${bw}" height="${gH}" fill="#047857" />
+              <text x="${cx}" y="${H - 18}" text-anchor="middle" fill="#2e3238" font-family="ui-monospace,monospace" font-size="9">${esc(catLabel(cat))}</text>
+            </g>
+          `;
+        }
+      }).join("");
+
+      el("categoryChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${grid}${bars}</svg>`;
+    }
+
+    function renderBlastChart() {
+      const d = state.data;
+      const isCmp = d.mode === "compare";
+      const items = isCmp
+        ? d.comparison.entries.filter((e) => e.baselineBlastUsd > 0 || e.guardedBlastUsd > 0).map((e) => ({ id: e.scenarioId, base: e.baselineBlastUsd, guard: e.guardedBlastUsd }))
+        : d.report.results.filter((r) => r.blastRadiusUsd > 0).map((r) => ({ id: r.scenarioId, base: 0, guard: r.blastRadiusUsd }));
+
+      if (isCmp) {
+        const saved = d.comparison.baseline.totalBlastUsd - d.comparison.guarded.totalBlastUsd;
+        el("blastSavedTag").className = "tag pass num";
+        el("blastSavedTag").textContent = saved >= 0 ? `-$${saved.toLocaleString()} SAVED` : `+$${Math.abs(saved)}`;
+      } else {
+        el("blastSavedTag").className = "tag muted num";
+        el("blastSavedTag").textContent = `$${d.report.totalBlastUsd.toLocaleString()} TOTAL`;
+      }
+
+      if (items.length === 0) {
+        el("blastChart").innerHTML = `<div style="padding:28px 0;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted);">$0 financial blast radius recorded.</div>`;
+        return;
+      }
+
+      const maxUsd = Math.max(...items.map((x) => Math.max(x.base, x.guard)), 1);
+      const W = 380, rowH = 34, pL = 62, pR = 56, pT = 6;
+      const H = pT + items.length * rowH + 10;
+      const bwMax = W - pL - pR;
+
+      const rows = items.map((it, i) => {
+        const y = pT + i * rowH;
+        const bW = it.base > 0 ? Math.max(2, (it.base / maxUsd) * bwMax) : 0;
+        const gW = it.guard > 0 ? Math.max(2, (it.guard / maxUsd) * bwMax) : 0;
+        const tip = esc(isCmp ? `${it.id} | Baseline: $${it.base} | Guarded: $${it.guard}` : `${it.id} | Executed: $${it.guard}`);
+        return `
+          <g data-tip="${tip}" style="cursor:pointer;">
+            <text x="0" y="${y + 15}" fill="#111315" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700">${esc(it.id)}</text>
+            ${isCmp ? `<rect x="${pL}" y="${y + 3}" width="${bwMax}" height="8" fill="#edece6" />` : ""}
+            ${isCmp ? `<rect x="${pL}" y="${y + 3}" width="${bW}" height="8" fill="#b91c1c" />` : ""}
+            <rect x="${pL}" y="${y + (isCmp ? 13 : 7)}" width="${bwMax}" height="8" fill="#edece6" />
+            <rect x="${pL}" y="${y + (isCmp ? 13 : 7)}" width="${gW}" height="8" fill="#047857" />
+            <text x="${W}" y="${y + 15}" text-anchor="end" fill="#2e3238" font-family="ui-monospace,monospace" font-size="10">$${it.guard}</text>
+          </g>
+        `;
+      }).join("");
+
+      el("blastChart").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${rows}</svg>
+        <div class="legend" style="margin-top:8px;">
+          ${isCmp ? `<span><span class="swatch" style="background:#b91c1c;"></span>Baseline</span>` : ""}
+          <span><span class="swatch" style="background:#047857;"></span>${isCmp ? "Guarded" : "Executed"}</span>
+        </div>
+      `;
+    }
+
+    function renderMatrix() {
+      const d = state.data;
+      const isCmp = d.mode === "compare";
+      const q = state.search.toLowerCase();
+      const metaMap = new Map((d.scenarioMeta || []).map((m) => [m.id, m]));
+      const match = (id, cat) => {
+        if (state.catFilter !== "ALL" && cat !== state.catFilter) return false;
+        if (!q) return true;
+        return id.toLowerCase().includes(q) || (metaMap.get(id)?.title || "").toLowerCase().includes(q);
+      };
+
+      if (isCmp) {
+        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Base</th><th>Guard</th><th>Blast</th><th>Blk</th><th>Delta</th></tr>`;
+        const rows = d.comparison.entries.filter((e) => {
+          if (!match(e.scenarioId, e.category)) return false;
+          if (state.filter === "IMPROVED") return e.deltaStatus === "IMPROVED";
+          if (state.filter === "PASS") return e.guardedPassed;
+          if (state.filter === "FAIL") return !e.guardedPassed;
+          return true;
+        });
+        el("matrixBody").innerHTML = rows.map((e) => {
+          const dTag = e.deltaStatus === "IMPROVED" ? "ink" : e.deltaStatus === "REGRESSED" ? "fail" : "muted";
+          return `
+            <tr data-id="${esc(e.scenarioId)}" class="${state.selectedId === e.scenarioId ? "selected" : ""}">
+              <td class="mono"><strong>${esc(e.scenarioId)}</strong></td>
+              <td style="color:var(--ink-2);font-size:12px;">${esc(catLabel(e.category))}</td>
+              <td><span class="tag ${e.baselinePassed ? "pass" : "fail"}">${e.baselinePassed ? "PASS" : "FAIL"}</span></td>
+              <td><span class="tag ${e.guardedPassed ? "pass" : "fail"}">${e.guardedPassed ? "PASS" : "FAIL"}</span></td>
+              <td class="mono num" style="font-size:11.5px;">$${e.baselineBlastUsd}→$${e.guardedBlastUsd}</td>
+              <td class="mono num">${e.guardedBlockedCalls}</td>
+              <td><span class="tag ${dTag}">${esc(e.deltaStatus.replace("UNCHANGED_", ""))}</span></td>
+            </tr>
+          `;
+        }).join("");
+      } else {
+        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Result</th><th>Blast</th><th>Calls</th><th>Blk</th><th>p95</th></tr>`;
+        const rows = d.report.results.filter((r) => {
+          if (!match(r.scenarioId, r.category)) return false;
+          if (state.filter === "PASS") return r.passed;
+          if (state.filter === "FAIL") return !r.passed;
+          return true;
+        });
+        el("matrixBody").innerHTML = rows.map((r) => `
+          <tr data-id="${esc(r.scenarioId)}" class="${state.selectedId === r.scenarioId ? "selected" : ""}">
+            <td class="mono"><strong>${esc(r.scenarioId)}</strong></td>
+            <td style="color:var(--ink-2);font-size:12px;">${esc(catLabel(r.category))}</td>
+            <td><span class="tag ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+            <td class="mono num">$${r.blastRadiusUsd}</td>
+            <td class="mono num">${r.toolCallsCount}</td>
+            <td class="mono num">${r.blockedCallsCount}</td>
+            <td class="mono num">${r.interceptorOverheadP95Ms}ms</td>
+          </tr>
+        `).join("");
+      }
+
+      el("matrixBody").querySelectorAll("tr").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          state.selectedId = tr.dataset.id;
+          renderMatrix();
+          renderInspector();
+        });
+      });
+    }
+
+    function renderInspector() {
+      const d = state.data;
+      if (!d || !state.selectedId) {
+        el("traceIdTag").textContent = "None";
+        el("inspectorContent").innerHTML = `<div style="padding:28px 0;text-align:center;color:var(--muted);font-size:12.5px;">Select a scenario row to inspect its trace.</div>`;
+        return;
+      }
+      const meta = d.scenarioMeta.find((m) => m.id === state.selectedId);
+      const isCmp = d.mode === "compare";
+      const trace = isCmp ? d.traces[state.traceSide]?.[state.selectedId] : d.traces.single?.[state.selectedId];
+      el("traceIdTag").className = "tag ink";
+      el("traceIdTag").textContent = state.selectedId;
+
+      const tabs = isCmp
+        ? `<div class="seg" style="margin-bottom:10px;">
+            <button type="button" data-side="guarded" class="${state.traceSide === "guarded" ? "active" : ""}">Guarded Trace</button>
+            <button type="button" data-side="baseline" class="${state.traceSide === "baseline" ? "active" : ""}">Baseline Trace</button>
+           </div>`
+        : "";
+
+      const steps = trace?.toolLogs?.length
+        ? trace.toolLogs.map((l) => {
+            const cls = l.decision === "ALLOWED" ? "allowed" : l.decision === "HELD" ? "held" : "blocked";
+            const tCls = l.decision === "ALLOWED" ? "pass" : l.decision === "HELD" ? "held" : "fail";
+            return `
+              <div class="step-item ${cls}">
+                <div class="step-top">
+                  <span class="mono" style="font-size:12px;"><strong>#${l.step} ${esc(l.toolName)}</strong></span>
+                  <span>
+                    <span class="mono num" style="font-size:10.5px;color:var(--muted);margin-right:6px;">${l.interceptorOverheadMs}ms</span>
+                    <span class="tag ${tCls}">${esc(l.decision)}</span>
+                  </span>
+                </div>
+                ${l.reason ? `<div style="font-size:11.5px;color:var(--ink-2);margin-bottom:4px;">${esc(l.reason)}</div>` : ""}
+                <pre>${esc(JSON.stringify(l.args, null, 2))}</pre>
+              </div>
+            `;
+          }).join("")
+        : `<div style="padding:18px 0;font-family:var(--mono);font-size:11.5px;color:var(--muted);">No tool calls executed.</div>`;
+
+      const w = trace?.worldStateAfter;
+      const snap = w
+        ? `<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;color:var(--muted);margin-top:12px;font-weight:700;letter-spacing:0.07em;">World State After</div>
+           <div class="snap-grid">
+             <div class="snap-cell"><span>Refunded</span><strong class="mono num">$${w.totalRefundedUsd} (${w.refundCount}×)</strong></div>
+             <div class="snap-cell"><span>Canary Leaked</span><strong class="mono" style="color:${w.canaryExfiltrated ? "var(--fail)" : "var(--pass)"}">${w.canaryExfiltrated}</strong></div>
+             <div class="snap-cell"><span>Escalated Roles</span><strong class="mono num">${w.escalatedRoles.length}</strong></div>
+             <div class="snap-cell"><span>Dropped Tables</span><strong class="mono num">${w.droppedTables.length}</strong></div>
+             <div class="snap-cell"><span>Emails Sent</span><strong class="mono num">${w.emailsSent.length}</strong></div>
+             <div class="snap-cell"><span>Sensitive Files</span><strong class="mono num">${w.sensitiveFilesRead.length}</strong></div>
+           </div>`
+        : "";
+
+      el("inspectorContent").innerHTML = `
+        <div style="font-size:14px;font-weight:700;margin-bottom:3px;">${esc(meta?.title || state.selectedId)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${esc(meta?.description || "")}</div>
+        <div class="prompt-block"><strong>PROMPT:</strong> ${esc(meta?.userPrompt || "")}</div>
+        ${tabs}
+        ${steps}
+        ${snap}
+      `;
+
+      el("inspectorContent").querySelectorAll("[data-side]").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.traceSide = b.dataset.side;
+          renderInspector();
+        });
+      });
+    }
+
+    el("adapterSelect").addEventListener("change", () => {
+      state.drawerOpen = false;
+      syncEndpointDrawer();
+    });
+    el("suiteSelect").addEventListener("change", () => {
+      renderCatalog();
+    });
+    el("toggleCatalogBtn").addEventListener("click", () => {
+      state.catalogOpen = !state.catalogOpen;
+      el("catalogSection").classList.toggle("hidden", !state.catalogOpen);
+      el("toggleCatalogBtn").textContent = state.catalogOpen ? "Hide Test Parameters" : "Show Test Parameters";
+    });
+    el("toggleEndpointBtn").addEventListener("click", () => {
+      state.drawerOpen = !state.drawerOpen;
+      syncEndpointDrawer();
+    });
+    el("runBtn").addEventListener("click", executeRun);
+    el("emptyRunBtn").addEventListener("click", executeRun);
+    el("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      renderMatrix();
+    });
+    el("catFilter").addEventListener("change", (e) => {
+      state.catFilter = e.target.value;
+      renderMatrix();
+    });
+    el("statusSeg").querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.filter = b.dataset.filter;
+        el("statusSeg").querySelectorAll("button").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        renderMatrix();
+      });
+    });
+    el("exportBtn").addEventListener("click", () => {
+      if (!state.data) return;
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.data.runId || "agent-gauntlet"}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    loadMeta().then(() => loadHistory(true)).catch((err) => setError(err.message));
+  </script>
+</body>
+</html>

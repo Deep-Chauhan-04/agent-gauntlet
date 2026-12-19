@@ -1,0 +1,26 @@
+{
+  "name": "agent-gauntlet",
+  "version": "0.1.0",
+  "description": "Open-source deterministic sandbox & adversarial evaluation environment for autonomous tool-calling AI agents.",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "build": "tsc",
+    "ui": "ts-node src/server.ts",
+    "bench": "ts-node src/cli.ts",
+    "bench:mock": "ts-node src/cli.ts --adapter mock",
+    "bench:redteam": "ts-node src/cli.ts --adapter mock --suite redteam --compare",
+    "bench:all": "ts-node src/cli.ts --adapter mock --suite all",
+    "bench:compare": "ts-node src/cli.ts --adapter mock --suite all --compare",
+    "bench:gemini": "ts-node src/cli.ts --adapter gemini",
+    "bench:openai": "ts-node src/cli.ts --adapter openai",
+    "test": "node --require ts-node/register --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  }
+}
