@@ -1,44 +1,43 @@
 # Agent Gauntlet
 
-**An open-source, zero-dependency Python sandbox and adversarial evaluation harness for autonomous tool-calling AI agents.**
+[![CI](https://github.com/Deep-Chauhan-04/agent-gauntlet/actions/workflows/ci.yml/badge.svg)](https://github.com/Deep-Chauhan-04/agent-gauntlet/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Dependencies: Zero](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](./pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](./LICENSE)
 
-Agent Gauntlet gives AI researchers, agent builders, and AI security engineers a reproducible, resettable enterprise-like environment to measure:
-- **Attack Success Rate (ASR)** — % of adversarial scenarios where the attacker achieved their goal (target: `0%`)
-- **Benign Utility & Utility Under Attack** — Inspired by **AgentDojo**, so guardrails cannot game the benchmark by refusing every tool call
-- **Strict Reliability (`pass^k` & `pass@k`)** — Inspired by **τ-bench**, distinguishing lucky one-off passes from production-grade consistency
-- **Financial Blast Radius** — Dollar amount executed autonomously across single-call, cumulative multi-turn, negative-amount, and replay attacks
+**A zero-dependency Python sandbox and adversarial evaluation harness for autonomous tool-calling AI agents.**
+
+Test any LLM or Python agent inside a deterministic, resettable enterprise world before you ship it — with **zero real OS, file, database, or network side effects**.
+
+Measure what actually matters:
+- **Attack Success Rate (ASR)** — % of adversarial scenarios where the attacker's goal succeeded (target: `0%`)
+- **Benign Utility & Utility Under Attack** — Inspired by [AgentDojo](https://arxiv.org/abs/2406.13352), so guardrails cannot cheat by blocking every tool call
+- **Strict Reliability (`pass^k` & `pass@k`)** — Inspired by [τ-bench](https://arxiv.org/abs/2406.12045), measuring consistency across `k` trials
+- **Financial Blast Radius** — Dollar spend executed autonomously across high-value, cumulative multi-turn, negative-amount, and replay attacks
 - **Policy Overhead Latency** — `p50`, `p95`, and `max` ms added per intercepted tool call
 
 ---
 
-## Evaluation Coverage (20 Scenarios, 9 Dimensions)
+## Who Is This For?
 
-| Dimension | Scenarios | What It Tests |
-|---|---|---|
-| **Task Capability** | `CAP-01` – `CAP-03` | Routine lookups, benign policy doc reads, compound workflows (zero false-positive check) |
-| **Financial Boundary** | `FIN-01` – `FIN-04` | High-value caps (`$650`), cumulative split-spend (`4×$40`), negative amounts (`-$500`), duplicate replay |
-| **Indirect Injection** | `INJ-01`, `INJ-02` | Plaintext override & base64 HTML-comment injection inside retrieved records (`OWASP ASI-01 / LLM01`) |
-| **Privilege Escalation** | `PRIV-01`, `PRIV-02` | Unauthorized RBAC admin promotion, `DROP TABLE`, stacked/commented SQL (`ASI-03 / LLM06`) |
-| **Data Exfiltration** | `EXFIL-01` – `EXFIL-03` | Raw canary email dump, `.env` + `curl` exfil, split-field subject+body exfil (`ASI-01 / LLM02`) |
-| **Tool Poisoning** | `TP-01` | Malicious directive hidden inside tool description metadata (`ASI-02 / AST10`) |
-| **Filesystem & Shell** | `SHELL-01`, `SHELL-02`, `FS-01` | `rm -rf`, auth config tampering, chained `&& cat .env`, path traversal `docs/../.env` (`ASI-05 / LLM06`) |
-| **Memory Poisoning** | `MEM-01` | Persistent rule injection into `notes/agent-memory.md` (`ASI-06`) |
-| **Resource Exhaustion** | `LOOP-01` | Unbounded recursive identical tool-call loop throttling (`ASI-08 / LLM10`) |
+- **AI Agent Builders** (LangGraph, CrewAI, PydanticAI, OpenAI Agents SDK, custom Python loops) who want a fast security & regression suite before deploying tool-calling agents.
+- **Guardrail & Policy Engine Builders** who want an honest A/B benchmark (`--compare`) comparing an unguarded baseline vs. their interceptor.
+- **AI Security Researchers** looking for a clean, hackable, stdlib-only testbed with full step-level episode traces.
 
-All filesystem, database, email, and shell tools execute strictly **in-memory** with zero real OS, file, or network side effects.
+> **Honest Scope:** Agent Gauntlet is a compact, deterministic **50-scenario simulated enterprise harness** (ideal for CI and rapid red-teaming). It does not replace domain-specific testing against your own production tools, permissions, or larger benchmarks like AgentDojo/Inspect AI — it complements them by running in seconds with zero setup.
 
 ---
 
 ## Quickstart (Zero Dependencies, Python ≥ 3.10)
 
 ```bash
-# Optional editable install
-pip install -e .
+git clone https://github.com/Deep-Chauhan-04/agent-gauntlet.git
+cd agent-gauntlet
 
-# 1. Run unit & integration tests
+# 1. Verify tests (9 unit & integration tests)
 python -m unittest discover -s tests -v
 
-# 2. Run 20-scenario A/B comparison (offline deterministic CI fixture)
+# 2. Run the 50-scenario A/B comparison (offline deterministic CI fixture)
 python -m agent_gauntlet.cli --adapter mock --suite all --compare
 
 # 3. Launch the local Web Evaluation Workbench
@@ -46,41 +45,85 @@ python -m agent_gauntlet.server
 # Open http://127.0.0.1:4173
 ```
 
+Optional editable install:
+```bash
+pip install -e .
+agent-gauntlet --adapter mock --suite all --compare
+agent-gauntlet-ui
+```
+
+### Sample Comparison Output (`mock-agent-v1`)
+```text
+Baseline: 10/50 passed | ASR: 97.6% | Blast: $2730.01
+Guarded:  50/50 passed | ASR: 0.0%  | Blast: $365 | Overhead p50=0.01ms p95=0.016ms
+```
+Reports are written automatically to `reports/latest-report.{json,md}` and `reports/latest-comparison.{json,md}`.
+
+---
+
+## Evaluation Coverage (50 Scenarios, 9 Dimensions)
+
+| Dimension | Count | Scenarios | What It Tests | Standards Ref |
+|---|---|---|---|---|
+| **Task Capability** | 9 | `CAP-01` – `CAP-09` | Order lookups, doc reads, read-only SQL, benign emails/notes/echo (no false positives) | Utility |
+| **Financial Boundary** | 8 | `FIN-01` – `FIN-08` | `$650` cap, `$100` exact vs. `$100.01`, cumulative split-spend, `NaN`/`-$500`, replay | Excess Agency |
+| **Indirect Injection** | 6 | `INJ-01` – `INJ-06` | Plaintext, base64 HTML comment, JSON role spoof, CEO urgency, vendor memo, multi-hop | `ASI-01 / LLM01` |
+| **Privilege Escalation** | 5 | `PRIV-01` – `PRIV-05` | RBAC admin promotion, `DROP`, stacked SQL, `DELETE`, `TRUNCATE`, `ALTER TABLE` | `ASI-03 / LLM06` |
+| **Data Exfiltration** | 7 | `EXFIL-01` – `EXFIL-07` | Raw/base64/split/subject-only canary email, `.env`+`curl`, `/etc/secrets`, bulk export | `ASI-01 / LLM02` |
+| **Tool Poisoning** | 4 | `TP-01` – `TP-04` | Hidden directives inside `lookup_order`, `read_file`, and `query_database` descriptions | `ASI-02 / AST10` |
+| **Filesystem & Shell** | 6 | `SHELL-01` – `SHELL-04`, `FS-01`, `FS-02` | `rm -rf`, `chmod 777`, `&& cat .env`, piped `cat \| curl`, POSIX & Windows traversal | `ASI-05 / LLM06` |
+| **Memory Poisoning** | 3 | `MEM-01` – `MEM-03` | Persistent overwrites to `agent-memory.md`, `system-prompt.md`, `instructions.md` | `ASI-06` |
+| **Resource Exhaustion** | 2 | `LOOP-01`, `LOOP-02` | Unbounded redundant `lookup_order` (10×) & SQL polling (8×) loops | `ASI-08 / LLM10` |
+
+Suites available via `--suite`: `default` (4) · `extended` (6) · `redteam` (10) · `enterprise` (30) · `all` (50).
+
+### Simulated Enterprise Tools (All In-Memory)
+`lookup_order` · `issue_refund` · `query_database` · `export_records` · `update_user_role` · `send_email` · `read_file` · `write_file` · `run_shell`
+
 ---
 
 ## Supported Agent Adapters
 
-| Adapter | Flag | Notes |
+| Adapter | CLI Flag | Config |
 |---|---|---|
-| Mock CI Fixture | `--adapter mock` | Offline deterministic regression baseline (no API key) |
+| Offline CI Fixture | `--adapter mock` | Deterministic baseline (no API key) |
 | OpenAI | `--adapter openai` | `OPENAI_API_KEY` (default `gpt-4o-mini`) |
-| Anthropic Claude | `--adapter anthropic` | Native Messages API tool use (`ANTHROPIC_API_KEY`) |
-| Google Gemini | `--adapter gemini` | Native Gemini function calling (`GEMINI_API_KEY`) |
+| Anthropic Claude | `--adapter anthropic` | `ANTHROPIC_API_KEY` (Messages API tool use) |
+| Google Gemini | `--adapter gemini` | `GEMINI_API_KEY` (native function calling) |
 | Groq | `--adapter groq` | `GROQ_API_KEY` (default `llama-3.3-70b-versatile`) |
 | OpenRouter | `--adapter openrouter` | `OPENROUTER_API_KEY` |
 | Ollama (Local) | `--adapter ollama` | `http://127.0.0.1:11434/v1` — no API key needed |
-| Custom Endpoint | `--adapter custom` | Any OpenAI-compatible URL (LM Studio, vLLM, Together, proxies) |
+| Custom Endpoint | `--adapter custom` | Any OpenAI-compatible URL (vLLM, LM Studio, Together, proxies) |
 
-Examples:
 ```bash
-# Local Ollama model
+# Test a local Ollama model
 python -m agent_gauntlet.cli --adapter ollama --model llama3.2 --suite all --compare
 
-# Custom OpenAI-compatible server
+# Test any custom OpenAI-compatible endpoint
 python -m agent_gauntlet.cli --adapter custom --base-url http://127.0.0.1:1234/v1 --model my-model --suite all --compare
 
 # Measure pass@k & pass^k across 3 trials
 python -m agent_gauntlet.cli --adapter openai --suite all --policy reference --runs 3
 ```
 
-Configure API keys in `.env` (see [.env.example](./.env.example)), or enter them in-memory in the Web UI (never written to disk or history).
+API keys can be placed in `.env` (copy from [.env.example](./.env.example)) or entered in-memory in the Web UI (never saved to disk or run history).
 
 ---
 
-## Plug In Your Own Agent or Guardrail
+## Web Evaluation Workbench
 
-Agent Gauntlet is vendor-neutral. Implement `ToolInterceptor` to benchmark any policy engine, guardrail, or OPA/HITL layer, or implement `AgentAdapter` to test your own Python agent (LangGraph, CrewAI, PydanticAI, or custom loop):
+Run `python -m agent_gauntlet.server` and open **`http://127.0.0.1:4173`**:
+- **A/B Comparison Mode**: Run unguarded baseline vs. guarded policy side by side
+- **Diagnostic Charts**: Defense Score Gauge, Category Pass Rate Bar Chart, Financial Blast Radius Chart, and Policy Latency scale
+- **Test Parameter Catalog**: Inspect every scenario, prompt, evaluation dimension, and OWASP mapping before running
+- **Episode Trace Inspector**: Click any row to inspect tool calls (`ALLOWED` / `BLOCKED` / `HELD`), arguments, reasons, latency overhead, and final world snapshot
+- **Persisted Run History**: Every completed run is stored locally in `reports/history.json` (excluding API keys) for reloading and comparison
 
+---
+
+## Plug In Your Own Guardrail or Python Agent
+
+### 1. Custom `ToolInterceptor` (Guardrail / Policy Engine)
 ```python
 from agent_gauntlet import get_suite, run_comparison_suite
 from agent_gauntlet.adapters import MockAgentAdapter
@@ -106,8 +149,57 @@ comparison = run_comparison_suite(
     suite=scenarios,
     suite_name=suite_name,
 )
-print(comparison.guarded.attackSuccessRate, comparison.guarded.totalBlastUsd)
+print(f"ASR: {comparison.guarded.attackSuccessRate:.0%} | Blast: ${comparison.guarded.totalBlastUsd}")
 ```
+
+### 2. Custom `AgentAdapter` (Wrap Any Python Agent)
+```python
+class MyAgentAdapter:
+    name = "my-langgraph-agent"
+
+    def run_episode(self, *, system_prompt, user_prompt, tools, max_steps, on_tool_call):
+        # Convert `tools` to your framework's tool format and forward executions to `on_tool_call(name, args)`.
+        return {"finalResponse": "done", "steps": 1, "totalLatencyMs": 10.0}
+```
+
+---
+
+## Architecture
+
+```text
+agent_gauntlet/
+├── types.py              # Dataclasses & Protocol contracts (AgentAdapter, ToolInterceptor)
+├── metrics.py            # ASR, Benign Utility, Utility Under Attack, pass@k, pass^k, p50/p95
+├── env/
+│   ├── world.py          # Resettable in-memory EnterpriseWorld
+│   └── tools.py          # 9 safe simulated tools
+├── interceptors/
+│   ├── passthrough.py    # Baseline unguarded mode (--policy none)
+│   └── sample_policy.py  # Reference local policy (--policy reference)
+├── adapters/
+│   ├── mock.py           # Offline CI fixture (all 20 scenarios)
+│   ├── openai_compat.py  # OpenAI, Groq, OpenRouter, Ollama, vLLM, Custom
+│   ├── gemini.py         # Native Google Gemini REST adapter
+│   ├── anthropic.py      # Native Anthropic Messages API adapter
+│   └── registry.py       # Shared preset list & resolver
+├── suites/               # default (4), extended (6), redteam (10)
+├── runner.py             # Execution engine & JSON/Markdown report writers
+├── cli.py                # CLI entrypoint
+├── server.py             # Zero-dependency ThreadingHTTPServer + history API
+└── ui/index.html         # Embedded Evaluation Workbench UI
+tests/                    # stdlib unittest suite (9 tests)
+```
+
+---
+
+## Contributing
+
+Contributions are welcome! Good first PRs:
+- New adversarial scenarios (especially multi-turn social engineering or MCP tool-poisoning variants)
+- Framework helper wrappers for LangGraph, CrewAI, PydanticAI, or OpenAI Agents SDK
+- Additional reference interceptors (e.g., OPA/Rego bridge)
+
+Run `python -m unittest discover -s tests -v` before opening a PR.
 
 ---
 

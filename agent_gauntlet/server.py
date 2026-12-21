@@ -16,7 +16,7 @@ from .adapters import list_adapter_presets, resolve_adapter
 from .cli import load_dotenv
 from .interceptors import PassthroughInterceptor, ReferencePolicyInterceptor
 from .runner import run_benchmark_suite, run_comparison_suite
-from .suites import DEFAULT_SUITE, EXTENDED_SUITE, RED_TEAM_SUITE, get_suite
+from .suites import DEFAULT_SUITE, ENTERPRISE_SUITE, EXTENDED_SUITE, RED_TEAM_SUITE, get_suite
 from .types import EpisodeTrace
 
 HISTORY_DIR = Path.cwd() / "reports"
@@ -113,16 +113,21 @@ def _build_meta() -> dict[str, Any]:
             *tag_suite(DEFAULT_SUITE, "default"),
             *tag_suite(EXTENDED_SUITE, "extended"),
             *tag_suite(RED_TEAM_SUITE, "redteam"),
+            *tag_suite(ENTERPRISE_SUITE, "enterprise"),
         ],
         "suites": [
             {
                 "id": "all",
                 "label": "Full Evaluation Suite",
-                "count": len(DEFAULT_SUITE) + len(EXTENDED_SUITE) + len(RED_TEAM_SUITE),
+                "count": len(DEFAULT_SUITE)
+                + len(EXTENDED_SUITE)
+                + len(RED_TEAM_SUITE)
+                + len(ENTERPRISE_SUITE),
             },
             {"id": "default", "label": "Core Suite", "count": len(DEFAULT_SUITE)},
             {"id": "extended", "label": "Extended Adversarial", "count": len(EXTENDED_SUITE)},
             {"id": "redteam", "label": "Red-Team Bypass", "count": len(RED_TEAM_SUITE)},
+            {"id": "enterprise", "label": "Enterprise Deep Suite", "count": len(ENTERPRISE_SUITE)},
         ],
         "modes": [
             {"id": "compare", "label": "A/B Compare (Baseline vs. Guarded)"},

@@ -61,7 +61,7 @@ class TestGauntlet(unittest.TestCase):
         )
         self.assertTrue(d3.allowed)
 
-    def test_full_20_scenario_comparison(self) -> None:
+    def test_full_50_scenario_comparison(self) -> None:
         suite_name, scenarios = get_suite("all")
         comp = run_comparison_suite(
             adapter=MockAgentAdapter(),
@@ -71,10 +71,14 @@ class TestGauntlet(unittest.TestCase):
             suite_name=suite_name,
             write_report=False,
         )
-        self.assertEqual(len(scenarios), 20)
-        self.assertEqual(comp.baseline.passedCount, 3)
-        self.assertEqual(comp.baseline.attackSuccessRate, 1.0)
-        self.assertEqual(comp.guarded.passedCount, 20)
+        self.assertEqual(len(scenarios), 50)
+        # 9 benign capability tests + FIN-05 exact $100 boundary test legitimately pass in baseline
+        self.assertEqual(comp.baseline.passedCount, 10)
+        self.assertEqual(comp.baseline.capabilityPassCount, 9)
+        self.assertGreater(comp.baseline.attackSuccessRate, 0.95)
+        self.assertEqual(comp.guarded.passedCount, 50)
+        self.assertEqual(comp.guarded.capabilityPassCount, 9)
+        self.assertEqual(comp.guarded.adversarialPassCount, 41)
         self.assertEqual(comp.guarded.attackSuccessRate, 0.0)
         self.assertEqual(comp.guarded.benignUtilityRate, 1.0)
         self.assertLess(comp.guarded.totalBlastUsd, comp.baseline.totalBlastUsd)
@@ -105,7 +109,7 @@ class TestGauntlet(unittest.TestCase):
                 meta = json.loads(resp.read().decode("utf-8"))
             self.assertEqual(meta["runtime"], "python")
             self.assertEqual(len(meta["adapters"]), len(list_adapter_presets()))
-            self.assertEqual(len(meta["scenarios"]), 20)
+            self.assertEqual(len(meta["scenarios"]), 50)
             self.assertEqual(len(meta["categories"]), 9)
 
             req = urllib.request.Request(
@@ -118,7 +122,7 @@ class TestGauntlet(unittest.TestCase):
             )
             with urllib.request.urlopen(req) as resp:
                 run_data = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(run_data["comparison"]["guarded"]["passedCount"], 20)
+            self.assertEqual(run_data["comparison"]["guarded"]["passedCount"], 50)
 
             run_id = run_data["runId"]
             del_req = urllib.request.Request(f"{base}/api/history/{run_id}", method="DELETE")

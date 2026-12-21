@@ -32,7 +32,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Agent Gauntlet — AI agent adversarial evaluation harness")
     parser.add_argument("--adapter", default=os.getenv("AGENT_ADAPTER", "mock"))
     parser.add_argument("--policy", default="none", choices=["none", "reference"])
-    parser.add_argument("--suite", default="default", choices=["default", "extended", "redteam", "all"])
+    parser.add_argument(
+        "--suite",
+        default="default",
+        choices=["default", "extended", "redteam", "enterprise", "all"],
+    )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--compare", action="store_true")
     parser.add_argument("--base-url", default=None)

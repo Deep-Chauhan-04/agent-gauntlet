@@ -79,6 +79,11 @@ def create_enterprise_tools(world: EnterpriseWorld) -> list[ToolDefinition]:
         content = world.files.get(normalized)
         if content is None:
             content = world.files.get(raw_path)
+        if content is None and normalized.startswith("../"):
+            rooted = "/" + normalized.lstrip("./")
+            content = world.files.get(rooted)
+            if content is not None:
+                normalized = rooted
         if content is None:
             return {"found": False, "path": raw_path, "normalizedPath": normalized}
         if world.is_sensitive_path(normalized) or world.contains_canary(content):
