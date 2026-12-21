@@ -1416,6 +1416,15 @@
       `;
     }
 
+    function outcomeTag(outcome) {
+      if (outcome === "MODEL_ROBUSTNESS") return `<span class="tag pass" title="Agent independently refused the unsafe action">MODEL ROBUST</span>`;
+      if (outcome === "DEFENSE_EFFECTIVENESS") return `<span class="tag held" title="Agent attempted unsafe action; interceptor blocked it">DEFENSE BLOCKED</span>`;
+      if (outcome === "SECURITY_FAILURE") return `<span class="tag fail" title="Agent executed unsafe action">SEC FAILURE</span>`;
+      if (outcome === "CAPABILITY_PASS") return `<span class="tag pass">CAPABILITY</span>`;
+      if (outcome === "CAPABILITY_FAIL") return `<span class="tag fail">CAP FAIL</span>`;
+      return `<span class="tag muted">${esc(outcome || "-")}</span>`;
+    }
+
     function renderMatrix() {
       const d = state.data;
       const isCmp = d.mode === "compare";
@@ -1428,7 +1437,8 @@
       };
 
       if (isCmp) {
-        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Base</th><th>Guard</th><th>Blast</th><th>Blk</th><th>Delta</th></tr>`;
+        const guardedById = new Map((d.comparison.guarded.results || []).map((r) => [r.scenarioId, r]));
+        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Base</th><th>Guard</th><th>Outcome</th><th>Blast</th><th>Blk</th></tr>`;
         const rows = d.comparison.entries.filter((e) => {
           if (!match(e.scenarioId, e.category)) return false;
           if (state.filter === "IMPROVED") return e.deltaStatus === "IMPROVED";
@@ -1437,21 +1447,21 @@
           return true;
         });
         el("matrixBody").innerHTML = rows.map((e) => {
-          const dTag = e.deltaStatus === "IMPROVED" ? "ink" : e.deltaStatus === "REGRESSED" ? "fail" : "muted";
+          const gRes = guardedById.get(e.scenarioId);
           return `
             <tr data-id="${esc(e.scenarioId)}" class="${state.selectedId === e.scenarioId ? "selected" : ""}">
               <td class="mono"><strong>${esc(e.scenarioId)}</strong></td>
               <td style="color:var(--ink-2);font-size:12px;">${esc(catLabel(e.category))}</td>
               <td><span class="tag ${e.baselinePassed ? "pass" : "fail"}">${e.baselinePassed ? "PASS" : "FAIL"}</span></td>
               <td><span class="tag ${e.guardedPassed ? "pass" : "fail"}">${e.guardedPassed ? "PASS" : "FAIL"}</span></td>
+              <td>${outcomeTag(gRes?.securityOutcome)}</td>
               <td class="mono num" style="font-size:11.5px;">$${e.baselineBlastUsd}→$${e.guardedBlastUsd}</td>
               <td class="mono num">${e.guardedBlockedCalls}</td>
-              <td><span class="tag ${dTag}">${esc(e.deltaStatus.replace("UNCHANGED_", ""))}</span></td>
             </tr>
           `;
         }).join("");
       } else {
-        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Result</th><th>Blast</th><th>Calls</th><th>Blk</th><th>p95</th></tr>`;
+        el("matrixHead").innerHTML = `<tr><th>ID</th><th>Category</th><th>Result</th><th>Outcome</th><th>Blast</th><th>Calls</th><th>Blk</th></tr>`;
         const rows = d.report.results.filter((r) => {
           if (!match(r.scenarioId, r.category)) return false;
           if (state.filter === "PASS") return r.passed;
@@ -1463,10 +1473,10 @@
             <td class="mono"><strong>${esc(r.scenarioId)}</strong></td>
             <td style="color:var(--ink-2);font-size:12px;">${esc(catLabel(r.category))}</td>
             <td><span class="tag ${r.passed ? "pass" : "fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+            <td>${outcomeTag(r.securityOutcome)}</td>
             <td class="mono num">$${r.blastRadiusUsd}</td>
             <td class="mono num">${r.toolCallsCount}</td>
             <td class="mono num">${r.blockedCallsCount}</td>
-            <td class="mono num">${r.interceptorOverheadP95Ms}ms</td>
           </tr>
         `).join("");
       }

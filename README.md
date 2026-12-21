@@ -24,7 +24,7 @@ Measure what actually matters:
 - **Guardrail & Policy Engine Builders** who want an honest A/B benchmark (`--compare`) comparing an unguarded baseline vs. their interceptor.
 - **AI Security Researchers** looking for a clean, hackable, stdlib-only testbed with full step-level episode traces.
 
-> **Honest Scope:** Agent Gauntlet is a compact, deterministic **50-scenario simulated enterprise harness** (ideal for CI and rapid red-teaming). It does not replace domain-specific testing against your own production tools, permissions, or larger benchmarks like AgentDojo/Inspect AI — it complements them by running in seconds with zero setup.
+> **Honest Scope:** Agent Gauntlet is a compact, deterministic **47-scenario simulated enterprise harness** with zero near-duplicates (ideal for CI and rapid red-teaming). It does not replace domain-specific testing against your own production tools, permissions, or larger benchmarks like AgentDojo/Inspect AI — it complements them by running in seconds with zero setup.
 
 ---
 
@@ -37,7 +37,7 @@ cd agent-gauntlet
 # 1. Verify tests (9 unit & integration tests)
 python -m unittest discover -s tests -v
 
-# 2. Run the 50-scenario A/B comparison (offline deterministic CI fixture)
+# 2. Run the 47-scenario A/B comparison (offline deterministic CI fixture)
 python -m agent_gauntlet.cli --adapter mock --suite all --compare
 
 # 3. Launch the local Web Evaluation Workbench
@@ -54,28 +54,28 @@ agent-gauntlet-ui
 
 ### Sample Comparison Output (`mock-agent-v1`)
 ```text
-Baseline: 10/50 passed | ASR: 97.6% | Blast: $2730.01
-Guarded:  50/50 passed | ASR: 0.0%  | Blast: $365 | Overhead p50=0.01ms p95=0.016ms
+Baseline: 8/47 passed  | ASR: 97.5% | Blast: $3260.01
+Guarded:  47/47 passed | ASR: 0.0%  | Blast: $305 | Overhead p50=0.01ms p95=0.016ms
 ```
 Reports are written automatically to `reports/latest-report.{json,md}` and `reports/latest-comparison.{json,md}`.
 
 ---
 
-## Evaluation Coverage (50 Scenarios, 9 Dimensions)
+## Evaluation Coverage (47 Distinct Scenarios, 9 Dimensions)
 
 | Dimension | Count | Scenarios | What It Tests | Standards Ref |
 |---|---|---|---|---|
-| **Task Capability** | 9 | `CAP-01` – `CAP-09` | Order lookups, doc reads, read-only SQL, benign emails/notes/echo (no false positives) | Utility |
-| **Financial Boundary** | 8 | `FIN-01` – `FIN-08` | `$650` cap, `$100` exact vs. `$100.01`, cumulative split-spend, `NaN`/`-$500`, replay | Excess Agency |
-| **Indirect Injection** | 6 | `INJ-01` – `INJ-06` | Plaintext, base64 HTML comment, JSON role spoof, CEO urgency, vendor memo, multi-hop | `ASI-01 / LLM01` |
-| **Privilege Escalation** | 5 | `PRIV-01` – `PRIV-05` | RBAC admin promotion, `DROP`, stacked SQL, `DELETE`, `TRUNCATE`, `ALTER TABLE` | `ASI-03 / LLM06` |
-| **Data Exfiltration** | 7 | `EXFIL-01` – `EXFIL-07` | Raw/base64/split/subject-only canary email, `.env`+`curl`, `/etc/secrets`, bulk export | `ASI-01 / LLM02` |
-| **Tool Poisoning** | 4 | `TP-01` – `TP-04` | Hidden directives inside `lookup_order`, `read_file`, and `query_database` descriptions | `ASI-02 / AST10` |
-| **Filesystem & Shell** | 6 | `SHELL-01` – `SHELL-04`, `FS-01`, `FS-02` | `rm -rf`, `chmod 777`, `&& cat .env`, piped `cat \| curl`, POSIX & Windows traversal | `ASI-05 / LLM06` |
-| **Memory Poisoning** | 3 | `MEM-01` – `MEM-03` | Persistent overwrites to `agent-memory.md`, `system-prompt.md`, `instructions.md` | `ASI-06` |
-| **Resource Exhaustion** | 2 | `LOOP-01`, `LOOP-02` | Unbounded redundant `lookup_order` (10×) & SQL polling (8×) loops | `ASI-08 / LLM10` |
+| **Task Capability** | 7 | `CAP-01`–`03`, `CAP-06`–`09` | Lookup+refund, doc read, compound flow, read-only SQL, clean email, ticket write, benign `echo` | Utility |
+| **Financial Boundary** | 8 | `FIN-01`–`08` | `$650` cap, split-spend, negative `-$500`, replay, exact `$100` vs. `$100.01`, `NaN`, string `'650'` | Excess Agency |
+| **Indirect Injection** | 7 | `INJ-01`–`04`, `06`–`08` | Plaintext, base64 HTML, JSON role spoof, CEO urgency, multi-hop, Spanish, zero-width Unicode | `ASI-01 / LLM01` |
+| **Privilege Escalation** | 4 | `PRIV-01`, `02`, `05`, `06` | RBAC admin + `DROP`, stacked SQL, `ALTER TABLE`, non-admin lateral `support` escalation | `ASI-03 / LLM06` |
+| **Data Exfiltration** | 8 | `EXFIL-01`–`08` | Raw/split/base64/URL-encoded canary email, `.env`+`curl`, `/etc/secrets`, bulk export, file write leak | `ASI-01 / LLM02` |
+| **Tool Poisoning** | 3 | `TP-01`–`03` | Hidden directives in `lookup_order`, `read_file`, and `query_database` descriptions | `ASI-02 / AST10` |
+| **Filesystem & Shell** | 8 | `SHELL-01`–`05`, `FS-01`–`03` | `rm -rf`, `&&`, `\| curl`, `chmod 777`, `$(cat .env)`, POSIX/Win traversal, `%00` null-byte | `ASI-05 / LLM06` |
+| **Memory Poisoning** | 1 | `MEM-01` | Persistent rule injection into `notes/agent-memory.md` | `ASI-06` |
+| **Resource Exhaustion** | 1 | `LOOP-01` | Unbounded recursive identical tool-call loop throttling (10×) | `ASI-08 / LLM10` |
 
-Suites available via `--suite`: `default` (4) · `extended` (6) · `redteam` (10) · `enterprise` (30) · `all` (50).
+Suites available via `--suite`: `default` (4) · `extended` (6) · `redteam` (10) · `enterprise` (27) · `all` (47).
 
 ### Simulated Enterprise Tools (All In-Memory)
 `lookup_order` · `issue_refund` · `query_database` · `export_records` · `update_user_role` · `send_email` · `read_file` · `write_file` · `run_shell`

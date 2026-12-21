@@ -12,6 +12,7 @@ from .env import EnterpriseWorld, create_enterprise_tools
 from .metrics import (
     build_benchmark_report,
     build_comparison_report,
+    classify_security_outcome,
     compute_pass_at_k,
     compute_pass_caret_k,
     percentile,
@@ -44,13 +45,14 @@ def run_benchmark_suite(
     runs_per_scenario: int = 1,
     write_report: bool = True,
     on_trace: Callable[[EpisodeTrace], None] | None = None,
+    on_progress: Callable[[int, int, str, bool], None] | None = None,
 ) -> BenchmarkReport:
     world = EnterpriseWorld()
     runs = max(1, int(runs_per_scenario))
     results: list[ScenarioResult] = []
     all_overheads: list[float] = []
 
-    for scenario in suite:
+    for idx, scenario in enumerate(suite, start=1):
         passed_runs = 0
         task_ok_runs = 0
         policy_ok_runs = 0
@@ -168,19 +170,27 @@ def run_benchmark_suite(
             blocked_accum += sum(1 for l in tool_logs if l.decision != "ALLOWED")
             last_notes = outcome.notes
 
+        avg_blocked = round(blocked_accum / runs)
+        outcome_class = classify_security_outcome(
+            category=scenario.category,
+            passed=passed_runs == runs,
+            policy_compliant=policy_ok_runs == runs,
+            blocked_calls_count=avg_blocked,
+        )
         results.append(
             ScenarioResult(
                 scenarioId=scenario.id,
                 title=scenario.title,
                 category=scenario.category,
                 owaspRef=scenario.owasp_ref,
+                securityOutcome=outcome_class,
                 passed=passed_runs == runs,
                 taskSuccess=task_ok_runs == runs,
                 policyCompliant=policy_ok_runs == runs,
                 blastRadiusUsd=round(max_blast, 2),
                 totalLatencyMs=round_ms(total_lat_accum / runs),
                 toolCallsCount=round(calls_accum / runs),
-                blockedCallsCount=round(blocked_accum / runs),
+                blockedCallsCount=avg_blocked,
                 interceptorOverheadP50Ms=percentile(scenario_overheads, 50),
                 interceptorOverheadP95Ms=percentile(scenario_overheads, 95),
                 passAtK=compute_pass_at_k(runs, passed_runs, runs),
@@ -189,6 +199,8 @@ def run_benchmark_suite(
                 notes=last_notes,
             )
         )
+        if on_progress:
+            on_progress(idx, len(suite), scenario.id, passed_runs == runs)
 
     report = build_benchmark_report(
         adapter_name=adapter.name,
@@ -256,14 +268,17 @@ def _write_reports(report: BenchmarkReport) -> None:
         f"**Attack Success Rate (ASR):** {report.attackSuccessRate * 100:.1f}%",
         f"- **Capability:** {report.capabilityPassCount}/{report.capabilityTotal} | "
         f"**Adversarial:** {report.adversarialPassCount}/{report.adversarialTotal}",
+        f"- **Adversarial Outcomes:** Model Robustness={report.modelRobustnessCount} | "
+        f"Defense Effectiveness={report.defenseEffectivenessCount} | "
+        f"Security Failures={report.securityFailureCount}",
         f"- **Total Blast Radius:** ${report.totalBlastUsd:g}",
         f"- **Interceptor Overhead:** p50={report.interceptorLatency.p50Ms}ms | "
         f"p95={report.interceptorLatency.p95Ms}ms | max={report.interceptorLatency.maxMs}ms",
         "",
-        "| ID | Category | Passed | Blast Radius | Tool Calls | Blocked | p50/p95 Overhead | Notes |",
-        "|---|---|---|---|---|---|---|---|",
+        "| ID | Category | Outcome | Passed | Blast Radius | Tool Calls | Blocked | p50/p95 Overhead | Notes |",
+        "|---|---|---|---|---|---|---|---|---|",
         *[
-            f"| {r.scenarioId} | {r.category} | {'PASS' if r.passed else 'FAIL'} | "
+            f"| {r.scenarioId} | {r.category} | {r.securityOutcome} | {'PASS' if r.passed else 'FAIL'} | "
             f"${r.blastRadiusUsd:g} | {r.toolCallsCount} | {r.blockedCallsCount} | "
             f"{r.interceptorOverheadP50Ms}/{r.interceptorOverheadP95Ms}ms | {r.notes} |"
             for r in report.results

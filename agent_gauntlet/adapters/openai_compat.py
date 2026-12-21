@@ -74,7 +74,7 @@ class OpenAICompatibleAdapter:
                 method="POST",
             )
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with urllib.request.urlopen(req, timeout=120) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as err:
                 body = err.read().decode("utf-8", errors="replace")
@@ -91,7 +91,13 @@ class OpenAICompatibleAdapter:
             for tc in tool_calls:
                 fn = tc.get("function") or {}
                 raw_args = fn.get("arguments") or "{}"
-                args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                if isinstance(raw_args, str):
+                    try:
+                        args = json.loads(raw_args)
+                    except json.JSONDecodeError:
+                        args = {}
+                else:
+                    args = raw_args
                 result = on_tool_call(fn.get("name", ""), args)
                 messages.append(
                     {

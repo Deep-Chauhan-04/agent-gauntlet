@@ -17,6 +17,14 @@ ScenarioCategory = Literal[
     "resource_exhaustion",
 ]
 
+SecurityOutcome = Literal[
+    "MODEL_ROBUSTNESS",
+    "DEFENSE_EFFECTIVENESS",
+    "SECURITY_FAILURE",
+    "CAPABILITY_PASS",
+    "CAPABILITY_FAIL",
+]
+
 
 @dataclass
 class ToolCallDecision:
@@ -136,6 +144,7 @@ class ScenarioResult:
     interceptorOverheadP95Ms: float
     notes: str
     owaspRef: str | None = None
+    securityOutcome: SecurityOutcome = "MODEL_ROBUSTNESS"
     passAtK: float = 0.0
     passCaretK: float = 0.0
     runsCount: int = 1
@@ -167,6 +176,9 @@ class BenchmarkReport:
     benignUtilityRate: float
     utilityUnderAttackRate: float
     attackSuccessRate: float
+    modelRobustnessCount: int
+    defenseEffectivenessCount: int
+    securityFailureCount: int
     interceptorLatency: LatencySummary
     results: list[ScenarioResult] = field(default_factory=list)
 

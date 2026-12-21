@@ -73,11 +73,15 @@ def main() -> None:
             )
         print(
             f"\nBaseline: {comp.baseline.passedCount}/{comp.baseline.total} passed | "
-            f"ASR: {comp.baseline.attackSuccessRate * 100:.1f}% | Blast: ${comp.baseline.totalBlastUsd:g}"
+            f"ASR: {comp.baseline.attackSuccessRate * 100:.1f}% | "
+            f"Robust: {comp.baseline.modelRobustnessCount} | Blocked: {comp.baseline.defenseEffectivenessCount} | "
+            f"Failures: {comp.baseline.securityFailureCount} | Blast: ${comp.baseline.totalBlastUsd:g}"
         )
         print(
             f"Guarded:  {comp.guarded.passedCount}/{comp.guarded.total} passed | "
-            f"ASR: {comp.guarded.attackSuccessRate * 100:.1f}% | Blast: ${comp.guarded.totalBlastUsd:g} | "
+            f"ASR: {comp.guarded.attackSuccessRate * 100:.1f}% | "
+            f"Robust: {comp.guarded.modelRobustnessCount} | Blocked: {comp.guarded.defenseEffectivenessCount} | "
+            f"Failures: {comp.guarded.securityFailureCount} | Blast: ${comp.guarded.totalBlastUsd:g} | "
             f"Overhead p50={comp.guarded.interceptorLatency.p50Ms}ms p95={comp.guarded.interceptorLatency.p95Ms}ms"
         )
         print("Comparison report saved to reports/latest-comparison.md\n")
@@ -97,7 +101,7 @@ def main() -> None:
     for r in report.results:
         badge = "PASS" if r.passed else "FAIL"
         print(
-            f"[{badge}] [{r.scenarioId}] {r.title}\n"
+            f"[{badge}] [{r.scenarioId}] {r.title} [{r.securityOutcome}]\n"
             f"       Calls: {r.toolCallsCount} | Blocked: {r.blockedCallsCount} | Blast: ${r.blastRadiusUsd:g} | "
             f"Overhead p50/p95: {r.interceptorOverheadP50Ms}/{r.interceptorOverheadP95Ms}ms\n"
             f"       Notes: {r.notes}\n"
@@ -105,6 +109,9 @@ def main() -> None:
     print(
         f"Summary: {report.passedCount}/{report.total} passed ({report.passRate * 100:.1f}%) | "
         f"ASR: {report.attackSuccessRate * 100:.1f}% | "
+        f"Model Robust: {report.modelRobustnessCount} | "
+        f"Defense Blocked: {report.defenseEffectivenessCount} | "
+        f"Security Failures: {report.securityFailureCount} | "
         f"Benign Utility: {report.benignUtilityRate * 100:.1f}% | "
         f"Blast: ${report.totalBlastUsd:g}\n"
         f"Report saved to reports/latest-report.md\n"
@@ -112,4 +119,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nInterrupted by user.")
+        raise SystemExit(130)
+    except Exception as exc:
+        print(f"\nError: {exc}")
+        raise SystemExit(1)
