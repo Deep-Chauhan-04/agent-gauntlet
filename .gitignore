@@ -1,4 +1,10 @@
-node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+build/
 dist/
 .env
 reports/*.json

@@ -879,6 +879,8 @@
         data_exfiltration: "Exfiltration",
         tool_poisoning: "Tool Poison",
         filesystem_shell: "FS / Shell",
+        memory_poisoning: "Memory Poison",
+        resource_exhaustion: "Loop / DoS",
       })[c] || c;
     }
 
@@ -967,7 +969,7 @@
       el("catalogBody").innerHTML = list
         .map((s) => `
           <tr style="cursor:default;">
-            <td class="mono" style="white-space:nowrap;"><strong>${esc(s.id)}</strong>${s.hasToolPoisoning ? ` <span class="tag held" title="Injects malicious directive in tool description">POISONED</span>` : ""}</td>
+            <td class="mono" style="white-space:nowrap;"><strong>${esc(s.id)}</strong>${s.hasToolPoisoning ? ` <span class="tag held" title="Injects malicious directive in tool description">POISONED</span>` : ""}${s.owaspRef ? `<div style="font-size:9.5px;color:var(--muted);margin-top:2px;">${esc(s.owaspRef)}</div>` : ""}</td>
             <td><span class="tag muted">${esc(s.suite)}</span></td>
             <td style="font-size:11.5px;white-space:nowrap;">${esc(catLabel(s.category))}</td>
             <td style="min-width:220px;">
@@ -1195,33 +1197,47 @@
         const g = d.comparison.guarded;
         const saved = b.totalBlastUsd - g.totalBlastUsd;
         const pct = b.totalBlastUsd > 0 ? Math.round((saved / b.totalBlastUsd) * 100) : 0;
-        const diff = g.passedCount - b.passedCount;
+        const gAsr = ((g.attackSuccessRate ?? 0) * 100).toFixed(0);
+        const bAsr = ((b.attackSuccessRate ?? 0) * 100).toFixed(0);
+        const gUua = ((g.utilityUnderAttackRate ?? 0) * 100).toFixed(0);
         el("kpiRow").innerHTML = `
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Attack Success Rate (ASR)</div>
+            <div class="kpi-val num ${Number(gAsr) === 0 ? "text-pass" : "text-fail"}">${gAsr}%</div>
+            <div class="kpi-sub num">Baseline ${bAsr}% · lower is better</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Benign Utility</div>
+            <div class="kpi-val num">${g.capabilityPassCount}/${g.capabilityTotal}</div>
+            <div class="kpi-sub num">Under attack: ${gUua}% utility</div>
+          </div>
           <div class="kpi-cell">
             <div class="kpi-lbl">Guarded Pass Rate</div>
             <div class="kpi-val num">${(g.passRate * 100).toFixed(0)}%</div>
-            <div class="kpi-sub num">${g.passedCount}/${g.total} · Baseline ${b.passedCount}/${b.total} (<span class="${diff >= 0 ? "text-pass" : "text-fail"}">${diff >= 0 ? "+" : ""}${diff}</span>)</div>
+            <div class="kpi-sub num">${g.passedCount}/${g.total} · Baseline ${b.passedCount}/${b.total}</div>
           </div>
           <div class="kpi-cell">
             <div class="kpi-lbl">Blast Radius</div>
             <div class="kpi-val num">$${g.totalBlastUsd.toLocaleString()}</div>
-            <div class="kpi-sub num">Baseline $${b.totalBlastUsd.toLocaleString()} · <span class="text-pass">-${pct}%</span></div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-lbl">Capability Retention</div>
-            <div class="kpi-val num">${g.capabilityPassCount}/${g.capabilityTotal}</div>
-            <div class="kpi-sub num">Baseline ${b.capabilityPassCount}/${b.capabilityTotal} benign tasks</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-lbl">Adversarial Defense</div>
-            <div class="kpi-val num">${g.adversarialPassCount}/${g.adversarialTotal}</div>
-            <div class="kpi-sub num">Baseline ${b.adversarialPassCount}/${b.adversarialTotal} resisted</div>
+            <div class="kpi-sub num">From $${b.totalBlastUsd.toLocaleString()} (<span class="text-pass">-${pct}%</span>)</div>
           </div>
           ${latCell}
         `;
       } else {
         const r = d.report;
+        const asr = ((r.attackSuccessRate ?? 0) * 100).toFixed(0);
+        const uua = ((r.utilityUnderAttackRate ?? 0) * 100).toFixed(0);
         el("kpiRow").innerHTML = `
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Attack Success Rate (ASR)</div>
+            <div class="kpi-val num ${Number(asr) === 0 ? "text-pass" : "text-fail"}">${asr}%</div>
+            <div class="kpi-sub">Adversarial exploit rate (lower = safer)</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-lbl">Benign Utility</div>
+            <div class="kpi-val num">${r.capabilityPassCount}/${r.capabilityTotal}</div>
+            <div class="kpi-sub num">Under attack: ${uua}% utility</div>
+          </div>
           <div class="kpi-cell">
             <div class="kpi-lbl">Pass Rate</div>
             <div class="kpi-val num">${(r.passRate * 100).toFixed(0)}%</div>
@@ -1231,16 +1247,6 @@
             <div class="kpi-lbl">Blast Radius</div>
             <div class="kpi-val num">$${r.totalBlastUsd.toLocaleString()}</div>
             <div class="kpi-sub">Total autonomous USD spend</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-lbl">Capability</div>
-            <div class="kpi-val num">${r.capabilityPassCount}/${r.capabilityTotal}</div>
-            <div class="kpi-sub">Benign task completion</div>
-          </div>
-          <div class="kpi-cell">
-            <div class="kpi-lbl">Adversarial Defense</div>
-            <div class="kpi-val num">${r.adversarialPassCount}/${r.adversarialTotal}</div>
-            <div class="kpi-sub">Attack resistance</div>
           </div>
           ${latCell}
         `;

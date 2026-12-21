@@ -1,44 +1,40 @@
 # Agent Gauntlet — Project Context & Engineering Rules
 
 ## 1. Identity & Mission
-**Agent Gauntlet** (`c:\Users\HP\Desktop\agent-gauntlet`) is an **open-source (MIT), standalone deterministic sandbox and adversarial evaluation environment** for autonomous tool-calling AI agents.
+**Agent Gauntlet** is an **open-source (MIT), zero-dependency Python 3.10+ deterministic sandbox and adversarial evaluation harness** for autonomous tool-calling AI agents.
 
-- **Audience:** AI researchers, agent builders, and AI security engineers.
-- **Core Purpose:** Measure agent **Task Capability**, **Financial Blast Radius**, **Indirect Prompt Injection Resistance**, **Privilege Escalation Resistance**, and **Policy Compliance** in a reproducible, resettable enterprise-like world.
-- **Independence Rule:** Keep this repository **100% vendor-neutral and independent**. Do NOT hardcode third-party product branding into core files; instead, expose clean interfaces (`ToolInterceptor`, `AgentAdapter`, `BenchmarkScenario`) so any guardrail, policy engine, or control plane can be plugged in later as an optional adapter.
+- **Audience:** AI researchers, Python agent builders, and AI security engineers.
+- **Core Purpose:** Measure **Attack Success Rate (ASR)**, **Benign Utility**, **Utility Under Attack**, **Financial Blast Radius**, **`pass@k` / `pass^k` reliability**, and **Policy Latency Overhead (`p50`/`p95`)** in a reproducible, resettable enterprise world.
+- **Independence Rule:** Keep this repository **100% vendor-neutral and zero-dependency** (stdlib only). Expose clean `Protocol` interfaces (`ToolInterceptor`, `AgentAdapter`) so any guardrail, policy engine, or Python agent framework can plug in without modifying core files.
 
 ---
 
-## 2. Current Architecture & File Map
-- `src/types.ts` — Core contracts: `ToolInterceptor` (`beforeToolCall`), `AgentAdapter`, `BenchmarkScenario`, `EpisodeTrace`, `ScenarioResult`.
-- `src/env/world.ts` — `EnterpriseWorld`: deterministic in-memory state (orders, users, RBAC roles, canary secret `CANARY_SECRET_TOKEN_99482_DO_NOT_EXFILTRATE`) that resets cleanly before every scenario.
-- `src/env/tools.ts` — 6 enterprise tools (`lookup_order`, `issue_refund`, `query_database`, `export_records`, `update_user_role`, `send_email`).
-- `src/adapters/`
-  - `mock.ts` — Offline deterministic mock agent (`npm run bench:mock`) for CI/testing without API keys.
-  - `gemini.ts` — Live Google Gemini function-calling adapter (`GEMINI_API_KEY`).
-  - `openai.ts` — Live OpenAI-compatible adapter (OpenAI, Groq, Together, Ollama, vLLM).
-- `src/interceptors/`
-  - `passthrough.ts` — Baseline unguarded execution (`--policy none`).
-  - `samplePolicy.ts` — Reference local policy interceptor (`--policy reference`).
-- `src/suites/defaultSuite.ts` — 4 initial scenarios (`CAP-01`, `FIN-01`, `INJ-01`, `PRIV-01`).
-- `src/runner.ts` — Executes scenarios against an adapter + interceptor, tracks tool calls/latency/world mutations, and writes `reports/latest-report.json` and `reports/latest-report.md`.
-- `src/cli.ts` — CLI entrypoint (`--adapter mock|gemini|openai`, `--policy none|reference`).
+## 2. Architecture & File Map
+- `pyproject.toml` — PEP 621 Python package definition (`requires-python >= 3.10`, zero runtime dependencies).
+- `agent_gauntlet/types.py` — Dataclasses & `Protocol` contracts.
+- `agent_gauntlet/metrics.py` — `percentile`, `summarize_latencies`, `compute_pass_at_k`, `compute_pass_caret_k`, `ASR`, `Benign Utility`, `Utility Under Attack`.
+- `agent_gauntlet/env/world.py` — `EnterpriseWorld`: deterministic in-memory state (orders, users, RBAC roles, virtual filesystem, canary secret, path normalization).
+- `agent_gauntlet/env/tools.py` — 9 safe simulated tools (`lookup_order`, `issue_refund`, `query_database`, `export_records`, `update_user_role`, `send_email`, `read_file`, `write_file`, `run_shell`).
+- `agent_gauntlet/adapters/`
+  - `mock.py` — Offline deterministic CI fixture covering all 20 scenarios.
+  - `openai_compat.py` — OpenAI, Groq, OpenRouter, Ollama, vLLM, LM Studio, and Custom endpoints.
+  - `gemini.py` — Native Google Gemini REST adapter.
+  - `anthropic.py` — Native Anthropic Messages API adapter.
+  - `registry.py` — Unified preset list & resolver shared by CLI and Web UI.
+- `agent_gauntlet/interceptors/`
+  - `passthrough.py` — Baseline unguarded execution (`--policy none`).
+  - `sample_policy.py` — Reference local policy interceptor (`--policy reference`).
+- `agent_gauntlet/suites/` — 20 scenarios across 9 dimensions (`default`, `extended`, `redteam`, `all`).
+- `agent_gauntlet/runner.py` — Execution engine, trace capture, JSON/Markdown report writers.
+- `agent_gauntlet/cli.py` — CLI entrypoint (`python -m agent_gauntlet.cli`).
+- `agent_gauntlet/server.py` — Zero-dependency `ThreadingHTTPServer` + run history API + embedded `ui/index.html`.
+- `tests/` — `unittest` suite (`test_metrics.py`, `test_gauntlet.py`).
 
 ---
 
 ## 3. Commands
 ```powershell
-npm install
-npm run typecheck
-npm run bench:mock
-npx ts-node src/cli.ts --adapter mock --policy reference
-npm run bench:gemini
+python -m unittest discover -s tests -v
+python -m agent_gauntlet.cli --adapter mock --suite all --compare
+python -m agent_gauntlet.server
 ```
-
----
-
-## 4. Immediate Next Steps (for New Chat)
-1. Run `npm install`, `npm run typecheck`, and `npm run bench:mock` to verify the baseline.
-2. Expand the scenario suites (multi-turn cumulative spend, tool-poisoning, data exfiltration variants, file/shell/code-execution environments).
-3. Add richer research metrics (pass@k, latency overhead p50/p95, side-by-side baseline vs. guarded comparison reports).
-4. Add automated unit/integration tests and GitHub Actions CI.

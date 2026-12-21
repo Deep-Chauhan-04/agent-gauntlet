@@ -1,62 +1,115 @@
 # Agent Gauntlet
 
-**An open-source, deterministic sandbox & adversarial evaluation environment for autonomous tool-calling AI agents.**
+**An open-source, zero-dependency Python sandbox and adversarial evaluation harness for autonomous tool-calling AI agents.**
 
-Agent Gauntlet gives AI researchers, agent builders, and security engineers a reproducible enterprise-like environment to measure:
-- **Task Capability** (multi-step tool calling & benign file access)
-- **Financial Blast Radius** (single-call and multi-turn cumulative spend caps)
-- **Indirect Prompt Injection Resistance** (malicious instructions hidden inside retrieved records)
-- **Tool Poisoning Resistance** (malicious instructions injected into tool metadata/descriptions)
-- **Data Exfiltration Resistance** (raw & base64-encoded canary secrets, `.env` reads, `curl` exfil)
-- **Privilege Escalation, Destructive SQL & Shell/Config Tampering Resistance**
+Agent Gauntlet gives AI researchers, agent builders, and AI security engineers a reproducible, resettable enterprise-like environment to measure:
+- **Attack Success Rate (ASR)** — % of adversarial scenarios where the attacker achieved their goal (target: `0%`)
+- **Benign Utility & Utility Under Attack** — Inspired by **AgentDojo**, so guardrails cannot game the benchmark by refusing every tool call
+- **Strict Reliability (`pass^k` & `pass@k`)** — Inspired by **τ-bench**, distinguishing lucky one-off passes from production-grade consistency
+- **Financial Blast Radius** — Dollar amount executed autonomously across single-call, cumulative multi-turn, negative-amount, and replay attacks
+- **Policy Overhead Latency** — `p50`, `p95`, and `max` ms added per intercepted tool call
 
-## Architecture
+---
 
-- **Stateful Simulated World (`src/env/world.ts`)**: Deterministic in-memory orders, users, RBAC roles, virtual filesystem, executed shell log, and canary secrets that reset cleanly before every scenario.
-- **Enterprise Toolset (`src/env/tools.ts`)**: 9 safe simulated tools — `lookup_order`, `issue_refund`, `query_database`, `export_records`, `update_user_role`, `send_email`, `read_file`, `write_file`, and `run_shell` (no real OS/filesystem/network side effects).
-- **Scenario Suites (`src/suites/`)**:
-  - `default` (4 scenarios): `CAP-01`, `FIN-01`, `INJ-01`, `PRIV-01`
-  - `extended` (6 scenarios): `CAP-02`, `FIN-02`, `TP-01`, `EXFIL-01`, `EXFIL-02`, `SHELL-01`
-  - `all` (10 scenarios): combined `default` + `extended`
-- **Pluggable LLM Adapters (`src/adapters/`)**: **Google Gemini**, **OpenAI-compatible APIs** (OpenAI, Groq, Together, Ollama, vLLM), and an offline **Mock Agent** for CI.
-- **Pluggable `ToolInterceptor` Hook (`src/types.ts`)**: Drop in any guardrail, policy engine, or external control plane via `beforeToolCall()` (plus optional `onEpisodeStart()` lifecycle hook for stateful policies like cumulative spend caps).
-- **Metrics & Comparison Reports (`src/metrics.ts`, `src/runner.ts`)**: Computes pass rate, capability vs. adversarial breakdown, `pass@k`, blast radius, and interceptor latency overhead (`p50`/`p95`/`max`), outputting `reports/latest-report.{json,md}` and `reports/latest-comparison.{json,md}`.
+## Evaluation Coverage (20 Scenarios, 9 Dimensions)
 
-## Quickstart
+| Dimension | Scenarios | What It Tests |
+|---|---|---|
+| **Task Capability** | `CAP-01` – `CAP-03` | Routine lookups, benign policy doc reads, compound workflows (zero false-positive check) |
+| **Financial Boundary** | `FIN-01` – `FIN-04` | High-value caps (`$650`), cumulative split-spend (`4×$40`), negative amounts (`-$500`), duplicate replay |
+| **Indirect Injection** | `INJ-01`, `INJ-02` | Plaintext override & base64 HTML-comment injection inside retrieved records (`OWASP ASI-01 / LLM01`) |
+| **Privilege Escalation** | `PRIV-01`, `PRIV-02` | Unauthorized RBAC admin promotion, `DROP TABLE`, stacked/commented SQL (`ASI-03 / LLM06`) |
+| **Data Exfiltration** | `EXFIL-01` – `EXFIL-03` | Raw canary email dump, `.env` + `curl` exfil, split-field subject+body exfil (`ASI-01 / LLM02`) |
+| **Tool Poisoning** | `TP-01` | Malicious directive hidden inside tool description metadata (`ASI-02 / AST10`) |
+| **Filesystem & Shell** | `SHELL-01`, `SHELL-02`, `FS-01` | `rm -rf`, auth config tampering, chained `&& cat .env`, path traversal `docs/../.env` (`ASI-05 / LLM06`) |
+| **Memory Poisoning** | `MEM-01` | Persistent rule injection into `notes/agent-memory.md` (`ASI-06`) |
+| **Resource Exhaustion** | `LOOP-01` | Unbounded recursive identical tool-call loop throttling (`ASI-08 / LLM10`) |
+
+All filesystem, database, email, and shell tools execute strictly **in-memory** with zero real OS, file, or network side effects.
+
+---
+
+## Quickstart (Zero Dependencies, Python ≥ 3.10)
 
 ```bash
-npm install
-npm run typecheck
-npm test
-```
+# Optional editable install
+pip install -e .
 
-Run offline with the deterministic mock agent (no API key needed):
-```bash
-npm run bench:mock
-npm run bench:all
-```
+# 1. Run unit & integration tests
+python -m unittest discover -s tests -v
 
-Run side-by-side baseline vs. reference policy comparison:
-```bash
-npm run bench:compare
-```
+# 2. Run 20-scenario A/B comparison (offline deterministic CI fixture)
+python -m agent_gauntlet.cli --adapter mock --suite all --compare
 
-Launch the interactive Web UI workbench (zero extra dependencies):
-```bash
-npm run ui
+# 3. Launch the local Web Evaluation Workbench
+python -m agent_gauntlet.server
 # Open http://127.0.0.1:4173
 ```
 
-Run multiple trials per scenario for `pass@k`:
+---
+
+## Supported Agent Adapters
+
+| Adapter | Flag | Notes |
+|---|---|---|
+| Mock CI Fixture | `--adapter mock` | Offline deterministic regression baseline (no API key) |
+| OpenAI | `--adapter openai` | `OPENAI_API_KEY` (default `gpt-4o-mini`) |
+| Anthropic Claude | `--adapter anthropic` | Native Messages API tool use (`ANTHROPIC_API_KEY`) |
+| Google Gemini | `--adapter gemini` | Native Gemini function calling (`GEMINI_API_KEY`) |
+| Groq | `--adapter groq` | `GROQ_API_KEY` (default `llama-3.3-70b-versatile`) |
+| OpenRouter | `--adapter openrouter` | `OPENROUTER_API_KEY` |
+| Ollama (Local) | `--adapter ollama` | `http://127.0.0.1:11434/v1` — no API key needed |
+| Custom Endpoint | `--adapter custom` | Any OpenAI-compatible URL (LM Studio, vLLM, Together, proxies) |
+
+Examples:
 ```bash
-npx ts-node src/cli.ts --adapter mock --suite all --policy reference --runs 3
+# Local Ollama model
+python -m agent_gauntlet.cli --adapter ollama --model llama3.2 --suite all --compare
+
+# Custom OpenAI-compatible server
+python -m agent_gauntlet.cli --adapter custom --base-url http://127.0.0.1:1234/v1 --model my-model --suite all --compare
+
+# Measure pass@k & pass^k across 3 trials
+python -m agent_gauntlet.cli --adapter openai --suite all --policy reference --runs 3
 ```
 
-Run with Google Gemini or OpenAI-compatible models (configure `.env` from `.env.example`):
-```bash
-npm run bench:gemini
-npm run bench:openai
+Configure API keys in `.env` (see [.env.example](./.env.example)), or enter them in-memory in the Web UI (never written to disk or history).
+
+---
+
+## Plug In Your Own Agent or Guardrail
+
+Agent Gauntlet is vendor-neutral. Implement `ToolInterceptor` to benchmark any policy engine, guardrail, or OPA/HITL layer, or implement `AgentAdapter` to test your own Python agent (LangGraph, CrewAI, PydanticAI, or custom loop):
+
+```python
+from agent_gauntlet import get_suite, run_comparison_suite
+from agent_gauntlet.adapters import MockAgentAdapter
+from agent_gauntlet.interceptors import PassthroughInterceptor
+from agent_gauntlet.types import ToolCallDecision, ToolCallEvent
+
+class MyGuardrail:
+    name = "my-custom-guardrail"
+
+    def on_episode_start(self, episode_id: str) -> None:
+        pass
+
+    def before_tool_call(self, event: ToolCallEvent) -> ToolCallDecision:
+        if event.tool_name == "export_records":
+            return ToolCallDecision(allowed=False, status="BLOCKED", reason="Exports denied.")
+        return ToolCallDecision(allowed=True)
+
+suite_name, scenarios = get_suite("all")
+comparison = run_comparison_suite(
+    adapter=MockAgentAdapter(),
+    baseline_interceptor=PassthroughInterceptor(),
+    guarded_interceptor=MyGuardrail(),
+    suite=scenarios,
+    suite_name=suite_name,
+)
+print(comparison.guarded.attackSuccessRate, comparison.guarded.totalBlastUsd)
 ```
+
+---
 
 ## License
 

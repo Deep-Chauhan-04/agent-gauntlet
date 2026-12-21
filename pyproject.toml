@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-gauntlet"
+version = "0.1.0"
+description = "Open-source, zero-dependency deterministic sandbox and adversarial evaluation harness for autonomous tool-calling AI agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+agent-gauntlet = "agent_gauntlet.cli:main"
+agent-gauntlet-ui = "agent_gauntlet.server:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_gauntlet*"]
+
+[tool.setuptools.package-data]
+agent_gauntlet = ["ui/*.html"]
