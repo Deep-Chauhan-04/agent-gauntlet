@@ -60,7 +60,7 @@ def list_adapter_presets() -> list[dict[str, Any]]:
             "configured": bool(os.getenv("GROQ_API_KEY")),
             "requiresKey": True,
             "defaultBaseUrl": "https://api.groq.com/openai/v1",
-            "defaultModel": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            "defaultModel": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             "envKeyName": "GROQ_API_KEY",
             "supportsCustomConfig": True,
         },
@@ -144,7 +144,7 @@ def resolve_adapter(
         return OpenAICompatibleAdapter(
             tok,
             url or "https://api.groq.com/openai/v1",
-            mdl or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            mdl or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             name_prefix="groq",
         )
 

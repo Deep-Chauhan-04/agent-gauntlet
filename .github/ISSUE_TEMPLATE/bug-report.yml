@@ -1,0 +1,23 @@
+name: Bug Report
+description: Report a bug in the harness, adapters, scoring, or Web UI.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps / Command to Reproduce
+      placeholder: "python -m agent_gauntlet.cli --adapter ..."
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Python Version & OS
+      placeholder: "e.g. Python 3.12, Windows 11"

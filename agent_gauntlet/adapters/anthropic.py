@@ -67,6 +67,8 @@ class AnthropicAdapter:
                 data=payload,
                 headers={
                     "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "agent-gauntlet/0.1",
                     "x-api-key": self.api_key,
                     "anthropic-version": "2023-06-01",
                 },

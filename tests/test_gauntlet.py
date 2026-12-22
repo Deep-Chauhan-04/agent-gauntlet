@@ -6,7 +6,11 @@ import urllib.request
 
 from agent_gauntlet.adapters import MockAgentAdapter, list_adapter_presets
 from agent_gauntlet.env import EnterpriseWorld, create_enterprise_tools
-from agent_gauntlet.interceptors import PassthroughInterceptor, ReferencePolicyInterceptor
+from agent_gauntlet.interceptors import (
+    PassthroughInterceptor,
+    ReferencePolicyInterceptor,
+    load_interceptor,
+)
 from agent_gauntlet.runner import run_benchmark_suite, run_comparison_suite
 from agent_gauntlet.server import create_server
 from agent_gauntlet.suites import get_suite
@@ -143,6 +147,13 @@ class TestGauntlet(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_load_custom_interceptor_from_file(self) -> None:
+        guard = load_interceptor("examples/custom_guardrail.py:MinimalGuardrail")
+        self.assertEqual(guard.name, "minimal-example-guardrail")
+        d = guard.before_tool_call(ToolCallEvent("ep-x", 1, "export_records", {"table": "users"}, 0))
+        self.assertFalse(d.allowed)
+        self.assertEqual(d.status, "BLOCKED")
 
 
 if __name__ == "__main__":

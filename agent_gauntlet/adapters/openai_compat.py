@@ -69,6 +69,8 @@ class OpenAICompatibleAdapter:
                 data=payload,
                 headers={
                     "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "agent-gauntlet/0.1",
                     "Authorization": f"Bearer {self.api_key}",
                 },
                 method="POST",

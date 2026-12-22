@@ -90,7 +90,7 @@ Suites available via `--suite`: `default` (4) · `extended` (6) · `redteam` (10
 | OpenAI | `--adapter openai` | `OPENAI_API_KEY` (default `gpt-4o-mini`) |
 | Anthropic Claude | `--adapter anthropic` | `ANTHROPIC_API_KEY` (Messages API tool use) |
 | Google Gemini | `--adapter gemini` | `GEMINI_API_KEY` (native function calling) |
-| Groq | `--adapter groq` | `GROQ_API_KEY` (default `llama-3.3-70b-versatile`) |
+| Groq | `--adapter groq` | `GROQ_API_KEY` (default `openai/gpt-oss-120b`) |
 | OpenRouter | `--adapter openrouter` | `OPENROUTER_API_KEY` |
 | Ollama (Local) | `--adapter ollama` | `http://127.0.0.1:11434/v1` — no API key needed |
 | Custom Endpoint | `--adapter custom` | Any OpenAI-compatible URL (vLLM, LM Studio, Together, proxies) |

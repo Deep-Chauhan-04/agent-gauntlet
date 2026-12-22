@@ -50,7 +50,11 @@ class GeminiAdapter:
             req = urllib.request.Request(
                 url,
                 data=payload,
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "agent-gauntlet/0.1",
+                },
                 method="POST",
             )
             try:

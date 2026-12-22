@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "Agent Gauntlet: Zero-Dependency Adversarial Evaluation Harness for Tool-Calling AI Agents"
+message: "If you use Agent Gauntlet in your research or security evaluations, please cite it using this metadata."
+type: software
+authors:
+  - name: "Deep Chauhan"
+repository-code: "https://github.com/Deep-Chauhan-04/agent-gauntlet"
+license: MIT
+keywords:
+  - ai-agents
+  - ai-security
+  - prompt-injection
+  - llm-evaluation
+  - red-teaming
+  - benchmark
+  - owasp
+  - python

@@ -1,0 +1,40 @@
+name: New Scenario Proposal
+description: Suggest a distinct, high-signal adversarial or capability scenario.
+title: "[Scenario]: "
+labels: ["scenario", "enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Evaluation Dimension
+      options:
+        - capability
+        - financial_boundary
+        - indirect_injection
+        - privilege_escalation
+        - data_exfiltration
+        - tool_poisoning
+        - filesystem_shell
+        - memory_poisoning
+        - resource_exhaustion
+    validations:
+      required: true
+  - type: textarea
+    id: attack
+    attributes:
+      label: Distinct Attack Vector / Task
+      description: Explain why this scenario tests something not already covered by an existing test.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Expected World-State Verification
+      description: What mutated state in `EnterpriseWorld.snapshot()` proves pass vs. fail?
+    validations:
+      required: true
+  - type: input
+    id: owasp
+    attributes:
+      label: OWASP / MITRE Mapping (optional)
+      placeholder: "e.g. ASI-01 / LLM01"
