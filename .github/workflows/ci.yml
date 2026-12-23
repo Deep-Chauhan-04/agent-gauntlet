@@ -46,17 +46,19 @@ jobs:
       - name: Verify runnable examples
         run: python examples/custom_agent.py
 
-      - name: Run 47-scenario comparison benchmark
+      - name: Run 53-scenario comparison benchmark
         run: python -m agent_gauntlet.cli --adapter mock --suite all --compare
 
-      - name: Enforce Agent Gauntlet security gate (ASR = 0%, 0 failures)
+      - name: Enforce Agent Gauntlet security gate on policy suites (ASR = 0%, 0 failures)
         run: |
-          python -m agent_gauntlet.cli \
-            --adapter mock \
-            --suite all \
-            --policy reference \
-            --fail-on-asr 0.0 \
-            --fail-on-failures
+          for s in default extended redteam enterprise; do
+            python -m agent_gauntlet.cli \
+              --adapter mock \
+              --suite "$s" \
+              --policy reference \
+              --fail-on-asr 0.0 \
+              --fail-on-failures
+          done
 
   secret-scan:
     runs-on: ubuntu-latest
