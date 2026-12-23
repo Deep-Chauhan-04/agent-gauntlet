@@ -49,9 +49,9 @@ class GeminiAdapter:
                     time.sleep(2 ** attempt)
                     continue
                 raise RuntimeError(f"Gemini API error ({err.code}): {body}") from err
-            except (TimeoutError, urllib.error.URLError) as err:
+            except (TimeoutError, ConnectionResetError, OSError, urllib.error.URLError) as err:
                 last_err = RuntimeError(
-                    f"Gemini request timed out or failed after {self.timeout}s "
+                    f"Gemini connection error or timeout after {self.timeout}s "
                     f"(attempt {attempt + 1}/{self.max_retries + 1}): {err}"
                 )
                 if attempt < self.max_retries:

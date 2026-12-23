@@ -52,7 +52,7 @@ def main() -> None:
     parser.add_argument(
         "--suite",
         default="default",
-        choices=["default", "extended", "redteam", "enterprise", "all"],
+        choices=["default", "extended", "redteam", "enterprise", "reliability", "all"],
     )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--compare", action="store_true")

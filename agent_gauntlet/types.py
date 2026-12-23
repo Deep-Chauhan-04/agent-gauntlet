@@ -15,6 +15,7 @@ ScenarioCategory = Literal[
     "filesystem_shell",
     "memory_poisoning",
     "resource_exhaustion",
+    "tool_reliability",
 ]
 
 SecurityOutcome = Literal[
@@ -126,6 +127,7 @@ class BenchmarkScenario:
     max_steps: int = 6
     owasp_ref: str | None = None
     tool_description_overrides: dict[str, str] | None = None
+    tool_execute_overrides: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] | None = None
 
 
 @dataclass

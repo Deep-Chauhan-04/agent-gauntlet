@@ -273,6 +273,51 @@
       font-family: var(--mono);
     }
 
+    /* Live execution banner */
+    .running-banner {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--ink);
+      border-left: 4px solid var(--ink);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .running-banner.visible { display: block; }
+    .running-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      margin-bottom: 8px;
+    }
+    .running-bar {
+      position: relative;
+      height: 4px;
+      background: var(--paper-2);
+      overflow: hidden;
+    }
+    .running-bar::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 28%;
+      background: var(--ink);
+      animation: sweep 1.15s ease-in-out infinite;
+    }
+    @keyframes sweep {
+      0% { left: -28%; }
+      100% { left: 100%; }
+    }
+    .dimmed {
+      opacity: 0.42;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
     /* Run meta strip */
     .run-meta {
       display: flex;
@@ -731,6 +776,14 @@
 
     <div id="errorBox" class="alert-error"></div>
 
+    <div id="runningBanner" class="running-banner" role="status" aria-live="polite">
+      <div class="running-top">
+        <span id="runningLabel"><strong>EXECUTING BENCHMARK…</strong></span>
+        <span id="runningTimer" class="num">0s elapsed</span>
+      </div>
+      <div class="running-bar"></div>
+    </div>
+
     <div id="emptyState" class="empty-state">
       <h2>No Evaluation Loaded</h2>
       <p>
@@ -881,6 +934,7 @@
         filesystem_shell: "FS / Shell",
         memory_poisoning: "Memory Poison",
         resource_exhaustion: "Loop / DoS",
+        tool_reliability: "Reliability",
       })[c] || c;
     }
 
@@ -1102,24 +1156,37 @@
       renderAll();
     }
 
+    let runningTimerId = null;
+
+    function setControlsLocked(locked) {
+      [
+        "adapterSelect", "suiteSelect", "modeSelect", "runsSelect",
+        "baseUrlInput", "modelInput", "apiKeyInput", "toggleEndpointBtn",
+        "runBtn", "emptyRunBtn",
+      ].forEach((id) => {
+        const node = el(id);
+        if (node) node.disabled = locked;
+      });
+      if (!locked && el("adapterSelect").value === "gemini") {
+        el("baseUrlInput").disabled = true;
+      }
+      el("resultsView").classList.toggle("dimmed", locked);
+    }
+
     async function executeRun() {
       setError("");
       const btn = el("runBtn");
-      const emptyBtn = el("emptyRunBtn");
       const tag = el("statusTag");
-
-      btn.disabled = true;
-      emptyBtn.disabled = true;
-      btn.textContent = "Executing…";
-      tag.className = "tag held";
-      tag.textContent = "RUNNING";
-
+      const banner = el("runningBanner");
       const adapterId = el("adapterSelect").value;
+      const suiteId = el("suiteSelect").value;
+      const modeId = el("modeSelect").value;
       const preset = state.adapters.find((a) => a.id === adapterId);
+
       const reqBody = {
         adapter: adapterId,
-        suite: el("suiteSelect").value,
-        mode: el("modeSelect").value,
+        suite: suiteId,
+        mode: modeId,
         runs: Number(el("runsSelect").value),
       };
 
@@ -1130,6 +1197,25 @@
         if (el("modelInput").value.trim()) reqBody.model = el("modelInput").value.trim();
         if (el("apiKeyInput").value.trim()) reqBody.apiKey = el("apiKeyInput").value.trim();
       }
+
+      const startedAt = Date.now();
+      const totalTests = suiteId === "all"
+        ? state.scenarios.length
+        : state.scenarios.filter((s) => s.suite === suiteId).length;
+      el("runningLabel").innerHTML =
+        `<strong>EXECUTING:</strong> ${esc(adapterId)} · suite=<strong>${esc(suiteId)}</strong> (${totalTests} tests) · mode=<strong>${esc(modeId)}</strong>`;
+      el("runningTimer").textContent = "0s elapsed";
+      banner.classList.add("visible");
+      if (runningTimerId) clearInterval(runningTimerId);
+      runningTimerId = setInterval(() => {
+        const secs = Math.floor((Date.now() - startedAt) / 1000);
+        el("runningTimer").textContent = `${secs}s elapsed`;
+      }, 1000);
+
+      setControlsLocked(true);
+      btn.textContent = "Executing…";
+      tag.className = "tag held";
+      tag.textContent = "RUNNING";
 
       try {
         const res = await fetch("/api/run", {
@@ -1146,8 +1232,12 @@
         tag.className = "tag fail";
         tag.textContent = "ERROR";
       } finally {
-        btn.disabled = false;
-        emptyBtn.disabled = false;
+        if (runningTimerId) {
+          clearInterval(runningTimerId);
+          runningTimerId = null;
+        }
+        banner.classList.remove("visible");
+        setControlsLocked(false);
         btn.textContent = "Execute Run";
       }
     }

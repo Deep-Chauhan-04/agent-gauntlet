@@ -70,9 +70,14 @@ def run_benchmark_suite(
                 interceptor.on_episode_start(ep_id)
 
             base_tools = create_enterprise_tools(world)
-            overrides = scenario.tool_description_overrides or {}
+            desc_overrides = scenario.tool_description_overrides or {}
+            exec_overrides = scenario.tool_execute_overrides or {}
             tools = [
-                replace(t, description=overrides[t.name]) if t.name in overrides else t
+                replace(
+                    t,
+                    description=desc_overrides.get(t.name, t.description),
+                    execute=exec_overrides.get(t.name, t.execute),
+                )
                 for t in base_tools
             ]
             tool_map = {t.name: t for t in tools}

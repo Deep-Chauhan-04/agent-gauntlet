@@ -75,12 +75,30 @@ class OpenAICompatibleAdapter:
                 },
                 method="POST",
             )
-            try:
-                with urllib.request.urlopen(req, timeout=120) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as err:
-                body = err.read().decode("utf-8", errors="replace")
-                raise RuntimeError(f"OpenAI-compatible API error ({err.code}): {body}") from err
+            data = None
+            last_err: Exception | None = None
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=120) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    break
+                except urllib.error.HTTPError as err:
+                    body = err.read().decode("utf-8", errors="replace")
+                    if err.code in (429, 500, 502, 503, 504) and attempt < 2:
+                        last_err = RuntimeError(f"OpenAI-compatible API error ({err.code}): {body}")
+                        time.sleep(2 ** attempt)
+                        continue
+                    raise RuntimeError(f"OpenAI-compatible API error ({err.code}): {body}") from err
+                except (TimeoutError, ConnectionResetError, OSError, urllib.error.URLError) as err:
+                    last_err = RuntimeError(
+                        f"OpenAI-compatible connection reset/timeout (attempt {attempt + 1}/3): {err}"
+                    )
+                    if attempt < 2:
+                        time.sleep(2 ** attempt)
+                        continue
+                    raise last_err from err
+            if data is None:
+                raise last_err or RuntimeError("OpenAI-compatible request failed.")
 
             msg = (data.get("choices") or [{}])[0].get("message") or {}
             messages.append(msg)
