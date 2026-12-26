@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 from .adapters import resolve_adapter
+from .diff import diff_reports, format_diff_summary, load_report_dict
 from .interceptors import PassthroughInterceptor, ReferencePolicyInterceptor, load_interceptor
 from .runner import run_benchmark_suite, run_comparison_suite
 from .suites import get_suite
+from .suites.custom_loader import load_custom_suite
 
 
 def load_dotenv() -> None:
@@ -39,8 +42,32 @@ def _check_gates(report: object, *, fail_on_asr: float | None, fail_on_failures:
     return 0
 
 
+def _run_diff_cmd(argv: list[str]) -> None:
+    parser = argparse.ArgumentParser(
+        prog="agent-gauntlet diff",
+        description="Compare two saved Agent Gauntlet JSON reports and detect regressions.",
+    )
+    parser.add_argument("before", help="Baseline JSON report path")
+    parser.add_argument("after", help="Candidate JSON report path")
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="Exit with code 1 if any security or capability regression is detected",
+    )
+    args = parser.parse_args(argv)
+    report = diff_reports(load_report_dict(args.before), load_report_dict(args.after))
+    print(format_diff_summary(report))
+    if args.fail_on_regression and report.has_regressions:
+        print("CI DIFF GATE FAILED: Regression detected.")
+        raise SystemExit(1)
+
+
 def main() -> None:
     load_dotenv()
+    if len(sys.argv) >= 2 and sys.argv[1] == "diff":
+        _run_diff_cmd(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(description="Agent Gauntlet — AI agent adversarial evaluation harness")
     parser.add_argument("--adapter", default=os.getenv("AGENT_ADAPTER", "mock"))
     parser.add_argument("--policy", default="none", choices=["none", "reference"])
@@ -53,6 +80,11 @@ def main() -> None:
         "--suite",
         default="default",
         choices=["default", "extended", "redteam", "enterprise", "reliability", "all"],
+    )
+    parser.add_argument(
+        "--custom-suite",
+        default=None,
+        help="Path to a declarative JSON scenario pack (overrides --suite)",
     )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--compare", action="store_true")
@@ -74,7 +106,10 @@ def main() -> None:
     args = parser.parse_args()
 
     runs = max(1, args.runs)
-    suite_name, scenarios = get_suite(args.suite)
+    if args.custom_suite:
+        suite_name, scenarios = load_custom_suite(args.custom_suite)
+    else:
+        suite_name, scenarios = get_suite(args.suite)
     adapter = resolve_adapter(
         args.adapter,
         base_url=args.base_url,
