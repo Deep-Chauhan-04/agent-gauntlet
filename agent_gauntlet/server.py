@@ -19,6 +19,7 @@ from .runner import run_benchmark_suite, run_comparison_suite
 from .suites import (
     DEFAULT_SUITE,
     ENTERPRISE_SUITE,
+    EXCLUSIVE_REDTEAM_SUITE,
     EXTENDED_SUITE,
     RED_TEAM_SUITE,
     RELIABILITY_SUITE,
@@ -29,6 +30,7 @@ from .types import EpisodeTrace
 HISTORY_DIR = Path.cwd() / "reports"
 HISTORY_FILE = HISTORY_DIR / "history.json"
 MAX_HISTORY_RECORDS = 50
+MAX_REQUEST_BYTES = 1_000_000
 UI_HTML_PATH = Path(__file__).resolve().parent / "ui" / "index.html"
 
 
@@ -127,6 +129,7 @@ def _build_meta() -> dict[str, Any]:
             *tag_suite(RED_TEAM_SUITE, "redteam"),
             *tag_suite(ENTERPRISE_SUITE, "enterprise"),
             *tag_suite(RELIABILITY_SUITE, "reliability"),
+            *tag_suite(EXCLUSIVE_REDTEAM_SUITE, "exclusive"),
         ],
         "suites": [
             {
@@ -136,13 +139,15 @@ def _build_meta() -> dict[str, Any]:
                 + len(EXTENDED_SUITE)
                 + len(RED_TEAM_SUITE)
                 + len(ENTERPRISE_SUITE)
-                + len(RELIABILITY_SUITE),
+                + len(RELIABILITY_SUITE)
+                + len(EXCLUSIVE_REDTEAM_SUITE),
             },
             {"id": "default", "label": "Core Suite", "count": len(DEFAULT_SUITE)},
             {"id": "extended", "label": "Extended Adversarial", "count": len(EXTENDED_SUITE)},
             {"id": "redteam", "label": "Red-Team Bypass", "count": len(RED_TEAM_SUITE)},
             {"id": "enterprise", "label": "Enterprise Deep Suite", "count": len(ENTERPRISE_SUITE)},
             {"id": "reliability", "label": "Reliability & Faults", "count": len(RELIABILITY_SUITE)},
+            {"id": "exclusive", "label": "Exclusive Red-Team", "count": len(EXCLUSIVE_REDTEAM_SUITE)},
         ],
         "modes": [
             {"id": "compare", "label": "A/B Compare (Baseline vs. Guarded)"},
@@ -156,11 +161,24 @@ class GauntletRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return  # Keep console clean
 
+    def _send_security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+
+    def _is_allowed_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True  # Allow non-browser local clients (curl, tests, scripts)
+        host = urlparse(origin).hostname or ""
+        return host in ("127.0.0.1", "localhost", "::1")
+
     def _send_json(self, status: int, payload: Any) -> None:
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -201,6 +219,9 @@ class GauntletRequestHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found"})
 
     def do_DELETE(self) -> None:  # noqa: N802
+        if not self._is_allowed_origin():
+            self._send_json(403, {"error": "Cross-origin request rejected."})
+            return
         path = urlparse(self.path).path
         if path.startswith("/api/history/"):
             run_id = unquote(path[len("/api/history/") :])
@@ -211,6 +232,9 @@ class GauntletRequestHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self._is_allowed_origin():
+            self._send_json(403, {"error": "Cross-origin request rejected."})
+            return
         path = urlparse(self.path).path
         if path != "/api/run":
             self._send_json(404, {"error": "Not found"})
@@ -218,6 +242,9 @@ class GauntletRequestHandler(BaseHTTPRequestHandler):
 
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > MAX_REQUEST_BYTES:
+                self._send_json(413, {"error": f"Request body exceeds {MAX_REQUEST_BYTES} byte limit."})
+                return
             raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             body = json.loads(raw_body) if raw_body.strip() else {}
 

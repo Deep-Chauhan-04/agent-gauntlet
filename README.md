@@ -24,7 +24,10 @@ Measure what actually matters:
 - **Guardrail & Policy Engine Builders** who want an honest A/B benchmark (`--compare`) comparing an unguarded baseline vs. their interceptor.
 - **AI Security Researchers** looking for a clean, hackable, stdlib-only testbed with full step-level episode traces.
 
-> **Honest Scope:** Agent Gauntlet is a compact, deterministic **47-scenario simulated enterprise harness** with zero near-duplicates (ideal for CI and rapid red-teaming). It does not replace domain-specific testing against your own production tools, permissions, or larger benchmarks like AgentDojo/Inspect AI — it complements them by running in seconds with zero setup.
+> **Honest Scope & Trust Boundary:**
+> - **Simulated Sandbox (`agent_gauntlet/env/`):** Strictly in-memory across **59 scenarios** (10 dimensions) — zero real OS, file, database, or network side effects during scenario execution (verified in `tests/test_security_boundaries.py`).
+> - **Host Application (`server.py`, `cli.py`, `adapters/`):** Runs locally on `127.0.0.1`, reads `.env`, writes reports to `reports/`, calls the LLM API endpoint *you* choose, and dynamically imports custom Python code only when you explicitly pass `--interceptor`.
+> - **Maturity:** Early-stage (`0.1.0`). Built for synthetic CI regression testing and red-teaming — **do not connect it to production databases or real customer data.** Benchmark results currently shown below are author-run and reproducible via the CLI; independent community results are welcome via PR.
 
 ---
 
@@ -34,10 +37,10 @@ Measure what actually matters:
 git clone https://github.com/Deep-Chauhan-04/agent-gauntlet.git
 cd agent-gauntlet
 
-# 1. Verify tests (9 unit & integration tests)
+# 1. Verify tests (24 unit, integration & security-boundary tests)
 python -m unittest discover -s tests -v
 
-# 2. Run the 47-scenario A/B comparison (offline deterministic CI fixture)
+# 2. Run the 59-scenario A/B comparison (offline deterministic CI fixture)
 python -m agent_gauntlet.cli --adapter mock --suite all --compare
 
 # 3. Launch the local Web Evaluation Workbench

@@ -79,7 +79,7 @@ def main() -> None:
     parser.add_argument(
         "--suite",
         default="default",
-        choices=["default", "extended", "redteam", "enterprise", "reliability", "all"],
+        choices=["default", "extended", "redteam", "enterprise", "reliability", "exclusive", "all"],
     )
     parser.add_argument(
         "--custom-suite",
